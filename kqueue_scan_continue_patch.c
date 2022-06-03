@@ -5,23 +5,23 @@
 #define KERN_TEXT_BASE ((vm_offset_t) 0xffffff8000200000ULL)
 
 //Taken from Hopper
-#define KQUEUE_SCAN_CONTINUE_BINARY_ADDR 0xffffff8000766ebb
+#define KQUEUE_SCAN_CONTINUE_PANIC_BINARY_ADDR 0xffffff80005c7a9c
 
 static size_t KASLRAlignment = 0x100000;
 
 
 
-//github.com/acidanthera/Lilu/blob/137b4d9deb7022bb97fa9899303934534ff20ec7/Lilu/Sources/kern_mach.cpp
+//Adapted from github.com/acidanthera/Lilu/blob/137b4d9deb7022bb97fa9899303934534ff20ec7/Lilu/Sources/kern_mach.cpp
 static vm_offset_t get_kernel_base() {
     
-    // The function choice is completely random here, yet IOLog often has a low address.
+    // The function choice is mostly arbitrary, but IOLog frequently has a low address.
     vm_offset_t tmp = (vm_offset_t)(IOLog);
     
     // Align the address
     tmp &= ~(KASLRAlignment - 1);
     
     // Search backwards for the kernel base address (mach-o header)
-    while (true) {
+    while (tmp >= KASLRAlignment) {
         if (*(uint32_t *)(tmp) == MH_MAGIC_64) {
             // make sure it's the header and not some reference to the MAGIC number
             struct segment_command_64 segmentCommand = *(struct segment_command_64 *)(tmp + sizeof(struct mach_header_64));
@@ -39,9 +39,21 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
 {
     printf("kqueue_scan_continue-patch START\n");
     
-    vm_offset_t kqueue_scan_continue = get_kernel_base() + KQUEUE_SCAN_CONTINUE_BINARY_ADDR;
-    uint8_t *kqueu_scan_continue_bytes = (uint8_t*) kqueue_scan_continue;
-    printf("Dumping bytes at kqueue_scan_continue %02x %02x %02x\n", kqueu_scan_continue_bytes[0], kqueu_scan_continue_bytes[1], kqueu_scan_continue_bytes[2]);
+    vm_offset_t kqueue_scan_continue_panic_location = get_kernel_base() + KQUEUE_SCAN_CONTINUE_PANIC_BINARY_ADDR;
+    uint8_t *kqueue_scan_continue_panic_bytes = (uint8_t*) kqueue_scan_continue_panic_location;
+    printf("Dumping bytes at kqueue_scan_continue %02x %02x %02x\n", kqueue_scan_continue_panic_bytes[0], kqueue_scan_continue_panic_bytes[1], kqueue_scan_continue_panic_bytes[2]);
+    
+    char replacement_bytes[6] = {0x41, 0xBC, 0x09, 0x00, 0x00, 0x00}; // assembled mov r12d, 0x9 with padding
+    
+    ml_set_interrupts_enabled(false);
+    
+    memcpy(&kqueue_scan_continue_panic_location, replacement_bytes, 6);
+    memset(&kqueue_scan_continue_panic_location, 0x90 /*noop*/, 0xffffff80005c7ab4 - 0xffffff80005c7aa3);
+    
+    ml_set_interrupts_enabled(true);
+    
+    uint8_t *kqueue_scan_continue_panic_bytes2 = (uint8_t*) kqueue_scan_continue_panic_location;
+    printf("Dumping bytes again at kqueue_scan_continue %02x %02x %02x\n", kqueue_scan_continue_panic_bytes2[0], kqueue_scan_continue_panic_bytes2[1], kqueue_scan_continue_panic_bytes2[2]);
     
     return KERN_SUCCESS;
 }
