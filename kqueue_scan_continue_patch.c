@@ -1,17 +1,43 @@
 #include <IOKit/IOLib.h>
 #include <mach-o/loader.h>
+#include <i386/proc_reg.h>
 
-//Copied from github.com/leiless/ksymresolver/blob/master/ksymresolver/ksymresolver.h
+// Copied from github.com/leiless/ksymresolver/blob/master/ksymresolver/ksymresolver.h
 #define KERN_TEXT_BASE ((vm_offset_t) 0xffffff8000200000ULL)
 
-//Taken from Hopper
-#define KQUEUE_SCAN_CONTINUE_PANIC_BINARY_ADDR 0xffffff80005c7a9c
+#define	CR0_WP	0x00010000
 
 static size_t KASLRAlignment = 0x100000;
 
+// Taken from Hopper
+static vm_offset_t possible_kqueue_scan_continue_panic_start_locations[3] = {
+    0xffffff80005c8000, //Placeholder for testing
+    0xffffff80005c9000, //Placeholder for testing
+    0xffffff80005c7a9c //10.9.5 13F1911, xnu-2422.115.15
+};
+static vm_offset_t possible_kqueue_scan_continue_panic_end_locations[3] = {
+    0xffffff80005c8010, //Placeholder for testing
+    0xffffff80005c9020, //Placeholder for testing
+    0xffffff80005c7ab4 //10.9.5 13F1911, xnu-2422.115.15
+};
+
+// Optimistically assuming for now that this won't change between supported kernels.
+static char search_bytes[27] = {
+    0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea: rdi, qword
+    0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea: rsi, qword
+    0x44, 0x89, 0xfa,                         //mov: edx, r15d
+    0x30, 0xc0,                               //xor: al, al
+    0xe8, 0xbc, 0xb5, 0xc5, 0xff,             //call: _panic
+    0x45, 0x31, 0xe4                          //xor: r12d, r12d
+};
+static char replacement_bytes[7] = {0x41, 0xBC, 0x09, 0x00, 0x00, 0x00, 0x00}; // assembled mov r12d, 0x9 with padding
+
+#define LENGTH(arr) sizeof(arr) / sizeof(*arr)
 
 
-//Adapted from github.com/acidanthera/Lilu/blob/137b4d9deb7022bb97fa9899303934534ff20ec7/Lilu/Sources/kern_mach.cpp
+
+
+// Adapted from github.com/acidanthera/Lilu/blob/137b4d9deb7022bb97fa9899303934534ff20ec7/Lilu/Sources/kern_mach.cpp
 static vm_offset_t get_kernel_base() {
     
     // The function choice is mostly arbitrary, but IOLog frequently has a low address.
@@ -35,25 +61,91 @@ static vm_offset_t get_kernel_base() {
     return tmp - KERN_TEXT_BASE;
 }
 
+boolean_t write_protection_is_enabled() {
+    return (get_cr0() & CR0_WP) != 0;
+}
+
 kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
 {
     printf("kqueue_scan_continue-patch START\n");
     
-    vm_offset_t kqueue_scan_continue_panic_location = get_kernel_base() + KQUEUE_SCAN_CONTINUE_PANIC_BINARY_ADDR;
-    uint8_t *kqueue_scan_continue_panic_bytes = (uint8_t*) kqueue_scan_continue_panic_location;
-    printf("Dumping bytes at kqueue_scan_continue %02x %02x %02x\n", kqueue_scan_continue_panic_bytes[0], kqueue_scan_continue_panic_bytes[1], kqueue_scan_continue_panic_bytes[2]);
+    vm_offset_t kernel_base = get_kernel_base();
+    vm_offset_t kqueue_scan_continue_panic_start_location;
+    vm_offset_t kqueue_scan_continue_panic_end_location;
+    uint8_t *kscpb;
     
-    char replacement_bytes[6] = {0x41, 0xBC, 0x09, 0x00, 0x00, 0x00}; // assembled mov r12d, 0x9 with padding
+    for (int i = 0; i < LENGTH(possible_kqueue_scan_continue_panic_start_locations); i++) {
+        kqueue_scan_continue_panic_start_location = kernel_base + possible_kqueue_scan_continue_panic_start_locations[i];
+        kqueue_scan_continue_panic_end_location = kernel_base + possible_kqueue_scan_continue_panic_end_locations[i];
+        
+        kscpb = (uint8_t*) kqueue_scan_continue_panic_start_location;
+        if (memcmp(kscpb, search_bytes, sizeof(search_bytes)) == 0) {
+            break;
+        }
+        if (i == LENGTH(possible_kqueue_scan_continue_panic_start_locations) - 1) {
+            printf("kqueue_scan_continue-patch: unsupported kernel; exiting\n");
+            return KERN_FAILURE;
+        }
+    }
     
-    ml_set_interrupts_enabled(false);
+    printf("Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+
+    boolean_t interrupts_were_enabled = ml_get_interrupts_enabled();
+    if (interrupts_were_enabled) {
+        ml_set_interrupts_enabled(false);
+        
+        if (! ml_get_interrupts_enabled()) {
+            printf("Disabled interrupts\n");
+        } else {
+            printf("Failed to disable interrupts");
+            return KERN_FAILURE;
+        }
+    }
     
-    memcpy(&kqueue_scan_continue_panic_location, replacement_bytes, 6);
-    memset(&kqueue_scan_continue_panic_location, 0x90 /*noop*/, 0xffffff80005c7ab4 - 0xffffff80005c7aa3);
+    boolean_t write_protection_was_enabled = write_protection_is_enabled();
+    if (write_protection_was_enabled) {
+        set_cr0(get_cr0() & ~CR0_WP); // disable write protection
+        
+        if (!write_protection_is_enabled()) {
+            printf("Disabled write protection\n");
+        } else {
+            printf("Failed to disable write protection\n");
+            return KERN_FAILURE;
+        }
+    }
     
-    ml_set_interrupts_enabled(true);
     
-    uint8_t *kqueue_scan_continue_panic_bytes2 = (uint8_t*) kqueue_scan_continue_panic_location;
-    printf("Dumping bytes again at kqueue_scan_continue %02x %02x %02x\n", kqueue_scan_continue_panic_bytes2[0], kqueue_scan_continue_panic_bytes2[1], kqueue_scan_continue_panic_bytes2[2]);
+    //commence memory rewriting
+    
+    memcpy((void *)kqueue_scan_continue_panic_start_location, replacement_bytes, sizeof(replacement_bytes));
+    unsigned long extra_space_to_fill = kqueue_scan_continue_panic_end_location - kqueue_scan_continue_panic_start_location - sizeof(replacement_bytes);
+    memset((void *)kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes), 0x90 /*no-op*/, extra_space_to_fill);
+    
+    //conclude memory rewriting
+    
+    
+    if (write_protection_was_enabled && !write_protection_is_enabled()) {
+        set_cr0(get_cr0() | CR0_WP); // re-enable write protection
+        
+        if (write_protection_is_enabled()) {
+            printf("Re-enabled write protection\n");
+        } else {
+            panic("kqueue_scan_continue-patch: failed to re-enable write protection!\n");
+        }
+    }
+    
+    if (interrupts_were_enabled && !ml_get_interrupts_enabled()) {
+        ml_set_interrupts_enabled(true);
+        
+        if (ml_get_interrupts_enabled()) {
+            printf("Re-enabled interrupts\n");
+        } else {
+            panic("kqueue_scan_continue-patch: failed to re-enable interrupts!\n");
+        }
+    }
+    
+    uint8_t *kscpb2 = (uint8_t*) kqueue_scan_continue_panic_start_location;
+    printf("Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb2[0], kscpb2[1], kscpb2[2], kscpb2[3], kscpb2[4], kscpb2[5], kscpb2[6], kscpb2[7], kscpb2[8], kscpb2[9]);
     
     return KERN_SUCCESS;
 }
