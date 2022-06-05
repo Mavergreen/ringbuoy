@@ -11,52 +11,72 @@
 
 static size_t KASLRAlignment = 0x100000;
 
-#define NUM_SUPPORTED_KERNELS 3
+#define NUM_SUPPORTED_KERNELS 4
 
 // Taken from Hopper
 static vm_offset_t possible_kqueue_scan_continue_panic_start_locations[NUM_SUPPORTED_KERNELS] = {
-    0xffffff80005c8000, //Placeholder for testing
-    0xffffff80005c9000, //Placeholder for testing
-    0xffffff80005c7a9c //10.9.5 13F1911, xnu-2422.115.15
+    0xffffff800053b590, //10.7.5 11G63, xnu-1699.32.7
+    0xffffff8000557afe, //10.8.4 12F2560, xnu-2050.48.19
+    0xffffff80005c7a9c, //10.9.5 13F1911, xnu-2422.115.15
+    0xffffff8000615928, //10.9.5 Bronya-Ryzen
 };
 static vm_offset_t possible_kqueue_scan_continue_panic_end_locations[NUM_SUPPORTED_KERNELS] = {
-    0xffffff80005c8010, //Placeholder for testing
-    0xffffff80005c9020, //Placeholder for testing
-    0xffffff80005c7ab4 //10.9.5 13F1911, xnu-2422.115.15
+    0xffffff800053b5a2, //10.7.5 11G63, xnu-1699.32.7
+    0xffffff8000557b11, //10.8.4 12F2560, xnu-2050.48.19
+    0xffffff80005c7ab7, //10.9.5 13F1911, xnu-2422.115.15
+    0xffffff8000615942, //10.9.5 Bronya-Ryzen
 };
 
-static char possible_search_bytes[NUM_SUPPORTED_KERNELS][24] = {
+static char possible_search_bytes[NUM_SUPPORTED_KERNELS][30] = {
     
-     //Placeholder for testing
+    //10.7.5 11G63, xnu-1699.32.7
     {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00,
-        0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00
+        0x48, 0x8d, 0x3d, 0x69, 0xf4, 0x19, 0x00, //lea rdi,qword [aKeventscancont]
+        0x30, 0xc0,                               //xor al,al
+        0x89, 0xde,                               //mov esi,ebx
+        0xe8, 0xa0, 0x4f, 0xce, 0xff,             //call _panic
+        0x31, 0xdb, 0x89,                         //xor ebx,ebx
+        0xda, 0x49, 0x8b, 0xb7, 0xc0, 0x00, 0x00, 0x00, 0x4c, 0x89, 0xf7,
     },
     
-    //Placeholder for testing
+    //10.8.4 12F2560, xnu-2050.48.19
     {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00,
-        0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00
+        0x48, 0x8d, 0x3d, 0x77, 0xe9, 0x19, 0x00, //lea rdi,qword [aKeventscancont]
+        0x89, 0xde,                               //mov esi,ebx
+        0x30, 0xc0,                               //xor al,al
+        0xe8, 0x02, 0x5b, 0xcc, 0xff,             //call _panic
+        0x45, 0x31, 0xed,                         //xor r13d,r13d
+        0x49, 0x8b, 0xb6, 0xc0, 0x00, 0x00, 0x00, 0x4c, 0x89, 0xff, 0x44,
     },
     
     //10.9.5 13F1911, xnu-2422.115.15
     {
-        0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea rdi, qword
-        0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea rsi, qword
-        0x44, 0x89, 0xfa,                         //mov edx, r15d
-        0x30, 0xc0,                               //xor al, al
-        0xe8, 0xbc, 0xb5, 0xc5, 0xff              //call _panic
+        0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea rdi,qword
+        0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea rsi,qword
+        0x44, 0x89, 0xfa,                         //mov edx,r15d
+        0x30, 0xc0,                               //xor al,al
+        0xe8, 0xbc, 0xb5, 0xc5, 0xff,             //call _panic
+        0x45, 0x31, 0xe4,                         //xor r12d,r12d
+        0x49, 0x8b, 0xb5,
+    },
+    
+    //10.9.5 Bronya-Ryzen
+    {
+        0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea rdi,qword
+        0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea rsi,qword
+        0x44, 0x89, 0xfa,                         //mov edx,r15d
+        0x30, 0xc0,                               //xor al,al
+        0xe8, 0xbc, 0xb5, 0xc5, 0xff,             //call _panic
+        0x49, 0x8b, 0x47, 0x70, 0x49, 0x8b
     },
 };
 
-// Optimistically assuming for now that this won't have to change between supported kernels.
-static char replacement_bytes[7] = {0x49, 0xC7, 0xC4, 0x09, 0x00, 0x00, 0x00}; // mov r12, 0x9
+static char possible_replacement_bytes[NUM_SUPPORTED_KERNELS][7] = {
+    {0x48, 0xc7, 0xc3, 0x09, 0x00, 0x00, 0x00},  // mov rbx,0x9  | 10.7.5 11G63, xnu-1699.32.7
+    {0x41, 0xbd, 0x09, 0x00, 0x00, 0x00, 0x90},  // mov r13d,0x9 | 10.8.4 12F2560, xnu-2050.48.19
+    {0x41, 0xbc, 0x09, 0x00, 0x00, 0x00, 0x90},  // mov r12d,0x9 | 10.9.5 13F1911, xnu-2422.115.15
+    {0x41, 0xbd, 0x09, 0x00, 0x00, 0x00, 0x90},  // mov r13d,0x9 | 10.9.5 Bronya-Ryzen
+};
 
 
 
@@ -88,20 +108,22 @@ boolean_t write_protection_is_enabled() {
     return (get_cr0() & CR0_WP) != 0;
 }
 
-kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
+kern_return_t kqueue_scan_continue_tune_start(kmod_info_t * ki, void *d)
 {
     printf("kqueue_scan_continue-tune START\n");
     
     vm_offset_t kernel_base = get_kernel_base();
-    vm_offset_t kqueue_scan_continue_panic_start_location;
-    vm_offset_t kqueue_scan_continue_panic_end_location;
-    char search_bytes[sizeof(possible_search_bytes[NUM_SUPPORTED_KERNELS])];
-    uint8_t *kscpb;
+    vm_offset_t kqueue_scan_continue_panic_start_location = 0;
+    vm_offset_t kqueue_scan_continue_panic_end_location = 0;
+    char search_bytes[sizeof(possible_search_bytes[0])];
+    char replacement_bytes[sizeof(possible_replacement_bytes[0])];
+    uint8_t *kscpb = NULL;
     
     for (int i = 0; i < LENGTH(possible_kqueue_scan_continue_panic_start_locations); i++) {
         kqueue_scan_continue_panic_start_location = kernel_base + possible_kqueue_scan_continue_panic_start_locations[i];
         kqueue_scan_continue_panic_end_location = kernel_base + possible_kqueue_scan_continue_panic_end_locations[i];
         memcpy(search_bytes, possible_search_bytes[i], sizeof(search_bytes));
+        memcpy(replacement_bytes, possible_replacement_bytes[i], sizeof(replacement_bytes));
         
         kscpb = (uint8_t*) kqueue_scan_continue_panic_start_location;
         if (memcmp(kscpb, search_bytes, sizeof(search_bytes)) == 0) {
@@ -113,18 +135,14 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         }
     }
     
-    printf("kqueue_scan_continue-tune: Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+    printf("kqueue_scan_continue-tune: Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9], kscpb[10], kscpb[11], kscpb[12], kscpb[13], kscpb[14], kscpb[15], kscpb[16], kscpb[17], kscpb[18], kscpb[19], kscpb[20], kscpb[21], kscpb[22], kscpb[23], kscpb[24], kscpb[25], kscpb[26], kscpb[27], kscpb[28], kscpb[29], kscpb[30], kscpb[31], kscpb[32], kscpb[33], kscpb[34], kscpb[35], kscpb[36], kscpb[37], kscpb[38], kscpb[39]);
     unsigned long extra_space_to_fill = kqueue_scan_continue_panic_end_location - kqueue_scan_continue_panic_start_location - sizeof(replacement_bytes);
     
-    if (kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)) {
-        printf("kqueue_scan_continue-tune: kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)\n");
-        return KERN_FAILURE;
-    }
     if (kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes) + extra_space_to_fill != kqueue_scan_continue_panic_end_location) {
         printf("kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes) + extra_space_to_fill != kqueue_scan_continue_panic_end_location\n");
         return KERN_FAILURE;
     }
-
+    
     boolean_t interrupts_were_enabled = ml_get_interrupts_enabled();
     if (interrupts_were_enabled) {
         ml_set_interrupts_enabled(false);
@@ -165,7 +183,7 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
     //commence memory rewriting
     
     memcpy((void *)kqueue_scan_continue_panic_start_location, replacement_bytes, sizeof(replacement_bytes));
-    memset((void *)kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes), 0x90 /*no-op*/, extra_space_to_fill);
+    memset((void *)kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes), 0x90 /*nop*/, extra_space_to_fill);
     printf("kqueue_scan_continue-tune: Memory rewritten\n");
     
     //conclude memory rewriting
@@ -191,12 +209,12 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         }
     }
     
-    printf("kqueue_scan_continue-tune: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+    printf("kqueue_scan_continue-tune: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9], kscpb[10], kscpb[11], kscpb[12], kscpb[13], kscpb[14], kscpb[15], kscpb[16], kscpb[17], kscpb[18], kscpb[19], kscpb[20], kscpb[21], kscpb[22], kscpb[23], kscpb[24], kscpb[25], kscpb[26], kscpb[27], kscpb[28], kscpb[29], kscpb[30], kscpb[31], kscpb[32], kscpb[33], kscpb[34], kscpb[35], kscpb[36], kscpb[37], kscpb[38], kscpb[39]);
     
     return KERN_SUCCESS;
 }
 
-kern_return_t kqueue_scan_continue_patch_stop(kmod_info_t *ki, void *d)
+kern_return_t kqueue_scan_continue_tune_stop(kmod_info_t *ki, void *d)
 {
     printf("kqueue_scan_continue-tune STOP\n");
     return KERN_SUCCESS;

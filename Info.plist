@@ -20,11 +20,13 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>OSBundleLibraries</key>
+	<dict/>
 	<key>OSBundleLibraries_x86_64</key>
 	<dict>
-		<key>com.apple.kpi.libkern</key>
-		<string>10.0.0</string>
 		<key>com.apple.kpi.iokit</key>
+		<string>10.0.0</string>
+		<key>com.apple.kpi.libkern</key>
 		<string>10.0.0</string>
 		<key>com.apple.kpi.unsupported</key>
 		<string>10.0.0</string>
