@@ -11,29 +11,52 @@
 
 static size_t KASLRAlignment = 0x100000;
 
+#define NUM_SUPPORTED_KERNELS 3
+
 // Taken from Hopper
-static vm_offset_t possible_kqueue_scan_continue_panic_start_locations[3] = {
+static vm_offset_t possible_kqueue_scan_continue_panic_start_locations[NUM_SUPPORTED_KERNELS] = {
     0xffffff80005c8000, //Placeholder for testing
     0xffffff80005c9000, //Placeholder for testing
     0xffffff80005c7a9c //10.9.5 13F1911, xnu-2422.115.15
 };
-static vm_offset_t possible_kqueue_scan_continue_panic_end_locations[3] = {
+static vm_offset_t possible_kqueue_scan_continue_panic_end_locations[NUM_SUPPORTED_KERNELS] = {
     0xffffff80005c8010, //Placeholder for testing
     0xffffff80005c9020, //Placeholder for testing
     0xffffff80005c7ab4 //10.9.5 13F1911, xnu-2422.115.15
 };
 
-// Optimistically assuming for now that this won't change between supported kernels.
-static char search_bytes[27] = {
-    0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea: rdi, qword
-    0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea: rsi, qword
-    0x44, 0x89, 0xfa,                         //mov: edx, r15d
-    0x30, 0xc0,                               //xor: al, al
-    0xe8, 0xbc, 0xb5, 0xc5, 0xff,             //call: _panic
-    0x45, 0x31, 0xe4                          //xor: r12d, r12d
+static char possible_search_bytes[NUM_SUPPORTED_KERNELS][24] = {
+    
+     //Placeholder for testing
+    {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00
+    },
+    
+    //Placeholder for testing
+    {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00
+    },
+    
+    //10.9.5 13F1911, xnu-2422.115.15
+    {
+        0x48, 0x8d, 0x3d, 0xbb, 0xf3, 0x19, 0x00, //lea rdi, qword
+        0x48, 0x8d, 0x35, 0x11, 0xf4, 0x19, 0x00, //lea rsi, qword
+        0x44, 0x89, 0xfa,                         //mov edx, r15d
+        0x30, 0xc0,                               //xor al, al
+        0xe8, 0xbc, 0xb5, 0xc5, 0xff              //call _panic
+    },
 };
-static char replacement_bytes[7] = {0x41, 0xBC, 0x09, 0x00, 0x00, 0x00, 0x90}; // assembled mov r12d, 0x9 with padding
 
+// Optimistically assuming for now that this won't have to change between supported kernels.
+static char replacement_bytes[7] = {0x49, 0xC7, 0xC4, 0x09, 0x00, 0x00, 0x00}; // mov r12, 0x9
 
 
 
@@ -72,11 +95,13 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
     vm_offset_t kernel_base = get_kernel_base();
     vm_offset_t kqueue_scan_continue_panic_start_location;
     vm_offset_t kqueue_scan_continue_panic_end_location;
+    char search_bytes[24];
     uint8_t *kscpb;
     
     for (int i = 0; i < LENGTH(possible_kqueue_scan_continue_panic_start_locations); i++) {
         kqueue_scan_continue_panic_start_location = kernel_base + possible_kqueue_scan_continue_panic_start_locations[i];
         kqueue_scan_continue_panic_end_location = kernel_base + possible_kqueue_scan_continue_panic_end_locations[i];
+        memcpy(search_bytes, possible_search_bytes[i], sizeof(search_bytes));
         
         kscpb = (uint8_t*) kqueue_scan_continue_panic_start_location;
         if (memcmp(kscpb, search_bytes, sizeof(search_bytes)) == 0) {
@@ -89,6 +114,16 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
     }
     
     printf("kqueue_scan_continue-patch: Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+    unsigned long extra_space_to_fill = kqueue_scan_continue_panic_end_location - kqueue_scan_continue_panic_start_location - sizeof(replacement_bytes);
+    
+    if (kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)) {
+        printf("kqueue_scan_continue-patch: kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)\n");
+        return KERN_FAILURE;
+    }
+    if (kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes) + extra_space_to_fill != kqueue_scan_continue_panic_end_location) {
+        printf("kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes) + extra_space_to_fill != kqueue_scan_continue_panic_end_location\n");
+        return KERN_FAILURE;
+    }
 
     boolean_t interrupts_were_enabled = ml_get_interrupts_enabled();
     if (interrupts_were_enabled) {
@@ -97,7 +132,7 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         if (! ml_get_interrupts_enabled()) {
             printf("kqueue_scan_continue-patch: Disabled interrupts\n");
         } else {
-            printf("kqueue_scan_continue-patch: Failed to disable interrupts");
+            printf("kqueue_scan_continue-patch: Failed to disable interrupts\n");
             return KERN_FAILURE;
         }
     }
@@ -110,6 +145,18 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
             printf("kqueue_scan_continue-patch: Disabled write protection\n");
         } else {
             printf("kqueue_scan_continue-patch: Failed to disable write protection\n");
+            
+            //Re-enable interrupts before exiting.
+            if (interrupts_were_enabled && !ml_get_interrupts_enabled()) {
+                ml_set_interrupts_enabled(true);
+                
+                if (ml_get_interrupts_enabled()) {
+                    printf("kqueue_scan_continue-patch: Re-enabled interrupts after failing to disable write protection.\n");
+                } else {
+                    panic("kqueue_scan_continue-patch: Failed to re-enable interrupts after failing to disable write protection!\n");
+                }
+            }
+            
             return KERN_FAILURE;
         }
     }
@@ -118,8 +165,8 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
     //commence memory rewriting
     
     memcpy((void *)kqueue_scan_continue_panic_start_location, replacement_bytes, sizeof(replacement_bytes));
-    unsigned long extra_space_to_fill = kqueue_scan_continue_panic_end_location - kqueue_scan_continue_panic_start_location - sizeof(replacement_bytes);
     memset((void *)kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes), 0x90 /*no-op*/, extra_space_to_fill);
+    printf("kqueue_scan_continue-patch: Memory rewritten\n");
     
     //conclude memory rewriting
     
@@ -140,12 +187,11 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         if (ml_get_interrupts_enabled()) {
             printf("kqueue_scan_continue-patch: Re-enabled interrupts\n");
         } else {
-            panic("kqueue_scan_continue-patch: failed to re-enable interrupts!\n");
+            panic("kqueue_scan_continue-patch: Failed to re-enable interrupts!\n");
         }
     }
     
-    uint8_t *kscpb2 = (uint8_t*) kqueue_scan_continue_panic_start_location;
-    printf("kqueue_scan_continue-patch: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb2[0], kscpb2[1], kscpb2[2], kscpb2[3], kscpb2[4], kscpb2[5], kscpb2[6], kscpb2[7], kscpb2[8], kscpb2[9]);
+    printf("kqueue_scan_continue-patch: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
     
     return KERN_SUCCESS;
 }
