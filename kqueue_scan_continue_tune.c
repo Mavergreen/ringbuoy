@@ -75,7 +75,7 @@ static vm_offset_t get_kernel_base() {
             // make sure it's the header and not some reference to the MAGIC number
             struct segment_command_64 segmentCommand = *(struct segment_command_64 *)(tmp + sizeof(struct mach_header_64));
             if (!strncmp(segmentCommand.segname, "__TEXT", sizeof(segmentCommand.segname))) {
-                printf("kqueue_scan_continue-patch: found kernel mach-o header address at %lx\n", tmp);
+                printf("kqueue_scan_continue-tune: found kernel mach-o header address at %lx\n", tmp);
                 break;
             }
         }
@@ -90,12 +90,12 @@ boolean_t write_protection_is_enabled() {
 
 kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
 {
-    printf("kqueue_scan_continue-patch START\n");
+    printf("kqueue_scan_continue-tune START\n");
     
     vm_offset_t kernel_base = get_kernel_base();
     vm_offset_t kqueue_scan_continue_panic_start_location;
     vm_offset_t kqueue_scan_continue_panic_end_location;
-    char search_bytes[24];
+    char search_bytes[sizeof(possible_search_bytes[NUM_SUPPORTED_KERNELS])];
     uint8_t *kscpb;
     
     for (int i = 0; i < LENGTH(possible_kqueue_scan_continue_panic_start_locations); i++) {
@@ -108,16 +108,16 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
             break;
         }
         if (i == LENGTH(possible_kqueue_scan_continue_panic_start_locations) - 1) {
-            printf("kqueue_scan_continue-patch: Memory region not found. You are probably using an unsupported kernel, or your kernel has already been patched.\n");
+            printf("kqueue_scan_continue-tune: Memory region not found. You are probably using an unsupported kernel, or your kernel has already been patched.\n");
             return KERN_FAILURE;
         }
     }
     
-    printf("kqueue_scan_continue-patch: Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+    printf("kqueue_scan_continue-tune: Pre-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
     unsigned long extra_space_to_fill = kqueue_scan_continue_panic_end_location - kqueue_scan_continue_panic_start_location - sizeof(replacement_bytes);
     
     if (kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)) {
-        printf("kqueue_scan_continue-patch: kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)\n");
+        printf("kqueue_scan_continue-tune: kqueue_scan_continue_panic_end_location != kqueue_scan_continue_panic_start_location + sizeof(search_bytes)\n");
         return KERN_FAILURE;
     }
     if (kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes) + extra_space_to_fill != kqueue_scan_continue_panic_end_location) {
@@ -130,9 +130,9 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         ml_set_interrupts_enabled(false);
         
         if (! ml_get_interrupts_enabled()) {
-            printf("kqueue_scan_continue-patch: Disabled interrupts\n");
+            printf("kqueue_scan_continue-tune: Disabled interrupts\n");
         } else {
-            printf("kqueue_scan_continue-patch: Failed to disable interrupts\n");
+            printf("kqueue_scan_continue-tune: Failed to disable interrupts\n");
             return KERN_FAILURE;
         }
     }
@@ -142,18 +142,18 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         set_cr0(get_cr0() & ~CR0_WP); // disable write protection
         
         if (!write_protection_is_enabled()) {
-            printf("kqueue_scan_continue-patch: Disabled write protection\n");
+            printf("kqueue_scan_continue-tune: Disabled write protection\n");
         } else {
-            printf("kqueue_scan_continue-patch: Failed to disable write protection\n");
+            printf("kqueue_scan_continue-tune: Failed to disable write protection\n");
             
             //Re-enable interrupts before exiting.
             if (interrupts_were_enabled && !ml_get_interrupts_enabled()) {
                 ml_set_interrupts_enabled(true);
                 
                 if (ml_get_interrupts_enabled()) {
-                    printf("kqueue_scan_continue-patch: Re-enabled interrupts after failing to disable write protection.\n");
+                    printf("kqueue_scan_continue-tune: Re-enabled interrupts after failing to disable write protection.\n");
                 } else {
-                    panic("kqueue_scan_continue-patch: Failed to re-enable interrupts after failing to disable write protection!\n");
+                    panic("kqueue_scan_continue-tune: Failed to re-enable interrupts after failing to disable write protection!\n");
                 }
             }
             
@@ -166,7 +166,7 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
     
     memcpy((void *)kqueue_scan_continue_panic_start_location, replacement_bytes, sizeof(replacement_bytes));
     memset((void *)kqueue_scan_continue_panic_start_location + sizeof(replacement_bytes), 0x90 /*no-op*/, extra_space_to_fill);
-    printf("kqueue_scan_continue-patch: Memory rewritten\n");
+    printf("kqueue_scan_continue-tune: Memory rewritten\n");
     
     //conclude memory rewriting
     
@@ -175,9 +175,9 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         set_cr0(get_cr0() | CR0_WP); // re-enable write protection
         
         if (write_protection_is_enabled()) {
-            printf("kqueue_scan_continue-patch: Re-enabled write protection\n");
+            printf("kqueue_scan_continue-tune: Re-enabled write protection\n");
         } else {
-            panic("kqueue_scan_continue-patch: failed to re-enable write protection!\n");
+            panic("kqueue_scan_continue-tune: failed to re-enable write protection!\n");
         }
     }
     
@@ -185,19 +185,19 @@ kern_return_t kqueue_scan_continue_patch_start(kmod_info_t * ki, void *d)
         ml_set_interrupts_enabled(true);
         
         if (ml_get_interrupts_enabled()) {
-            printf("kqueue_scan_continue-patch: Re-enabled interrupts\n");
+            printf("kqueue_scan_continue-tune: Re-enabled interrupts\n");
         } else {
-            panic("kqueue_scan_continue-patch: Failed to re-enable interrupts!\n");
+            panic("kqueue_scan_continue-tune: Failed to re-enable interrupts!\n");
         }
     }
     
-    printf("kqueue_scan_continue-patch: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
+    printf("kqueue_scan_continue-tune: Post-Patch: Bytes at kqueue_scan_continue panic location: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", kscpb[0], kscpb[1], kscpb[2], kscpb[3], kscpb[4], kscpb[5], kscpb[6], kscpb[7], kscpb[8], kscpb[9]);
     
     return KERN_SUCCESS;
 }
 
 kern_return_t kqueue_scan_continue_patch_stop(kmod_info_t *ki, void *d)
 {
-    printf("kqueue_scan_continue-patch STOP\n");
+    printf("kqueue_scan_continue-tune STOP\n");
     return KERN_SUCCESS;
 }
