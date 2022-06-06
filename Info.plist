@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>foo.tun</string>
+	<string>wowfunhappy.$(PRODUCT_NAME:rfc1034identifier)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -21,8 +21,6 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>OSBundleLibraries</key>
-	<dict/>
-	<key>OSBundleLibraries_x86_64</key>
 	<dict>
 		<key>com.apple.kpi.iokit</key>
 		<string>10.0.0</string>
