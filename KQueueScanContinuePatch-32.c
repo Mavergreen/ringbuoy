@@ -1,4 +1,4 @@
-//  UNFINISHED DOESN'T WORK
+//
 //  KQueueScanContinuePatch.c (32 bit version)
 //  KQueueScanContinuePatch (32 bit version)
 //
@@ -22,7 +22,7 @@ static size_t KASLRAlignment = 0x100000;
 
 // Taken from Hopper
 static vm_offset_t possible_kqueue_scan_continue_panic_start_locations[NUM_SUPPORTED_KERNELS] = {
-    0x0055bb6d,         //10.7.5 11G63, xnu-1699.32.7 (32 bit)
+    0x0055bb7e,         //10.7.5 11G63, xnu-1699.32.7 (32 bit)
 };
 static vm_offset_t possible_kqueue_scan_continue_panic_end_locations[NUM_SUPPORTED_KERNELS] = {
     0x0055bb90,         //10.7.5 11G63, xnu-1699.32.7 (32 bit)
@@ -49,25 +49,8 @@ static char possible_replacement_bytes[NUM_SUPPORTED_KERNELS][7] = {
 // Adapted from github.com/acidanthera/Lilu/blob/137b4d9deb7022bb97fa9899303934534ff20ec7/Lilu/Sources/kern_mach.cpp
 static vm_offset_t get_kernel_base() {
     
-    // The function choice is mostly arbitrary, but IOLog frequently has a low address.
-    vm_offset_t tmp = (vm_offset_t)(IOLog);
-    
-    // Align the address
-    tmp &= ~(KASLRAlignment - 1);
-    
-    // Search backwards for the kernel base address (mach-o header)
-    while (tmp >= KASLRAlignment) {
-        if (*(uint32_t *)(tmp) == MH_MAGIC_64) {
-            // make sure it's the header and not some reference to the MAGIC number
-            struct segment_command_64 segmentCommand = *(struct segment_command_64 *)(tmp + sizeof(struct mach_header_64));
-            if (!strncmp(segmentCommand.segname, "__TEXT", sizeof(segmentCommand.segname))) {
-                printf("KQueueScanContinuePatch: found kernel mach-o header address at %x\n", tmp);
-                break;
-            }
-        }
-        tmp -= KASLRAlignment;
-    }
-    return tmp - KERN_TEXT_BASE;
+    // No 32 bit XNU kernels have KASLR
+    return 0;
 }
 
 boolean_t write_protection_is_enabled() {
