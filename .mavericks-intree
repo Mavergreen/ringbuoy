@@ -1,0 +1,1 @@
+dist/      # release.yml puts the pkg, its notes, feed and build record here, inside the checkout

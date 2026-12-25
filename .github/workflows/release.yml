@@ -108,7 +108,6 @@ jobs:
           PUB: ${{ needs.version-check.outputs.publish }}
         run: |
           set -eu
-          printf '%s\n' "$VER" > VERSION
           { echo "ver=$VER"; echo "publish=$PUB"; } >> "$GITHUB_OUTPUT"
 
       - name: Build out of tree
