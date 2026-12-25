@@ -1,0 +1,1 @@
+Ringbuoy fixes five bugs in the 10.9.5 kernel that cause panics, hangs or lost wakeups, and an update takes effect at the next boot.
