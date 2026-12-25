@@ -1,10 +1,14 @@
 # Ringbuoy
 
-**This README has not been read or edited by a human.**
+A `kext` to fix kernel bugs that cause panics and hangs in Mac OS X 10.9 Mavericks.
 
-Fixes for kernel bugs that make Mac OS X 10.9.5 Mavericks panic or hang.
+Requires the final 10.9.5 security update (kernel 13F1911).
 
-Needs the last 10.9.5 security update (kernel 13F1911).
-If your Mac misbehaves, start in Safe Boot (hold Shift), which leaves Ringbuoy out.
+## Troubleshooting
 
-See [what it fixes](docs/FIXES.md) and [how it works](docs/HOW-IT-WORKS.md).
+If your Mac misbehaves, boot while holding down Shift for Safe Boot.
+
+## More information
+
+- [What Ringbuoy fixes](docs/FIXES.md)
+- [How Ringbuoy works](docs/HOW-IT-WORKS.md)
