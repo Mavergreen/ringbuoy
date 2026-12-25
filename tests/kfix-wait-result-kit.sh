@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- builds, with clang22, the kit that proves wait_result_prepost on a disposable 10.9.5 guest
-# spec: README.md "The kext" -- usage: sh tests/kfix-wait-result-kit.sh [OUT]. OUT/kfix-wr holds the
+# spec: docs/HOW-IT-WORKS.md "The kext" -- usage: sh tests/kfix-wait-result-kit.sh [OUT]. OUT/kfix-wr holds the
 #       reproducer (tests/c/kfix_wait_result.c), Ringbuoy.kext built twice (kext-both: every fix;
 #       kext-backstop: wait_result_prepost off, as the boot-arg would turn it off), run.sh and its README.md. It
 #       loads nothing here; the guest runs it by hand, one boot per configuration, as its README.md says. With no OUT

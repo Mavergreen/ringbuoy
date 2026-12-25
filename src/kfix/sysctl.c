@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- debug.ringbuoy.<fix> reports each fix: 0 not applied,
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- debug.ringbuoy.<fix> reports each fix: 0 not applied,
    1 applied by this kext, 2 already in the kernel when it looked (another kext applied it) */
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -17,7 +17,7 @@ SYSCTL_INT(_debug_ringbuoy, OID_AUTO, signal_target_exit, CTLFLAG_RD | CTLFLAG_L
 SYSCTL_INT(_debug_ringbuoy, OID_AUTO, kqueue_stayqueued_drop, CTLFLAG_RD | CTLFLAG_LOCKED,
     &kf_kqueue_stayqueued_drop_state, 0, "0 not applied, 1 applied, 2 already applied");
 
-/* spec: README.md "Reading and controlling it" -- `sysctl debug.ringbuoy_why` lists every fix and what happened */
+/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- `sysctl debug.ringbuoy_why` lists every fix and what happened */
 SYSCTL_NODE(_debug, OID_AUTO, ringbuoy_why, CTLFLAG_RW | CTLFLAG_LOCKED, 0, "Ringbuoy.kext, in words");
 SYSCTL_STRING(_debug_ringbuoy_why, OID_AUTO, kqueue_scan_restart, CTLFLAG_RD | CTLFLAG_LOCKED,
     kf_why_kqueue_scan_restart, KF_WHY_LEN, "");

@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- the fix engine's pure parts: no kernel calls, so the host tests build
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- the fix engine's pure parts: no kernel calls, so the host tests build
    them too (tests/kfix-engine-test.sh) */
 #ifndef RINGBUOY_ENGINE_H
 #define RINGBUOY_ENGINE_H

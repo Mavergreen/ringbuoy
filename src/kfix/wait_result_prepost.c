@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- wait_result_prepost: 10.9's wait_queue_assert_wait64_locked returns
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- wait_result_prepost: 10.9's wait_queue_assert_wait64_locked returns
    THREAD_AWAKENED for a preposted wait queue set without storing it in thread->wait_result (xnu-2422.115.4
    osfmk/kern/wait_queue.c:1198-1199). kqueue_scan ignores that return and blocks; thread_block, finding the thread
    still runnable, runs kqueue_scan_continue with the wait_result the thread's previous wait left: THREAD_RESTART

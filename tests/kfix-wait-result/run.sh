@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- runs as root on a disposable 10.9.5 13F1911 guest, from the copied kit, to prove wait_result_prepost
-# spec: README.md "The kext" -- usage: sudo sh run.sh STEP; the kit's README.md says which steps, in
+# spec: docs/HOW-IT-WORKS.md "The kext" -- usage: sudo sh run.sh STEP; the kit's README.md says which steps, in
 #       which boot. Every step prints PASS, FAIL, EXPECTED, INCONCLUSIVE or INFO lines that can be relayed as they are.
 #       It writes only inside the kit directory, which must be a copy under /var/tmp.
 set -u
@@ -9,7 +9,7 @@ ST="$KIT/state"
 BIN="$KIT/kfix_wait_result"
 KB=dev.mavergreen.ringbuoy.kext
 UUID13F1911=8926E512-6714-34FC-B27C-6AE90EB51D5E
-# spec: README.md "The kext" -- 13F1911's unslid _kqueue_scan (kqueue_scan_continue is inside it) and
+# spec: docs/HOW-IT-WORKS.md "The kext" -- 13F1911's unslid _kqueue_scan (kqueue_scan_continue is inside it) and
 #       _kevent/_kevent64, from /mach_kernel's symbols, for telling the bug's panic from any other
 KQ_LO=0xffffff80005c71c0 KQ_HI=0xffffff80005c7ae0 KE_LO=0xffffff80005c6490 KE_HI=0xffffff80005c69a0
 # spec: kit README.md "Timing" -- defaults sized for an emulated (TCG) guest; each can be overridden

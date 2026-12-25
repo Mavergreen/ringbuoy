@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- each fix in turn, its site found through /mach_kernel's symbols (whose
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- each fix in turn, its site found through /mach_kernel's symbols (whose
    UUID matches the running kernel's): on 13F1911 only, unless
    the boot-arg turns it off, and only over the bytes it expects; its replacement already there means another
    kext applied it. Kernel text is written by write.c, every CPU parked. */
@@ -59,7 +59,7 @@ kf_uuid_hex(char out[33], const uint8_t u[16])
 #define KF_UUID_FLIP 0
 #endif
 
-/* spec: README.md "Reading and controlling it" -- debug.ringbuoy_why.<fix>: the last thing logged about each fix */
+/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- debug.ringbuoy_why.<fix>: the last thing logged about each fix */
 char kf_why_kqueue_scan_restart[KF_WHY_LEN] = "not looked at yet";
 char kf_why_wait_result_prepost[KF_WHY_LEN] = "not looked at yet";
 char kf_why_user_attach_trigger[KF_WHY_LEN] = "not looked at yet";
@@ -93,7 +93,7 @@ kf_log(const char *fix, const char *fmt, ...)
 			strlcpy(kf_whys[i].why, line, KF_WHY_LEN);
 }
 
-/* spec: README.md "Reading and controlling it" -- the kernel text each fix wrote, or found another kext's copy of it
+/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- the kernel text each fix wrote, or found another kext's copy of it
    in; a later fix whose writes land on it, or share a 64-byte line with it, is refused */
 static struct kf_claim kf_claim_store[16];
 static struct kf_claims kf_claimed = { kf_claim_store, 0, sizeof kf_claim_store / sizeof kf_claim_store[0] };
@@ -213,7 +213,7 @@ kf_apply_all(void)
 	int err, safeboot = 0;
 	size_t sblen = sizeof safeboot;
 
-	/* spec: README.md "Reading and controlling it" -- a Safe Boot applies nothing, whoever loads the kext */
+	/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- a Safe Boot applies nothing, whoever loads the kext */
 	if (sysctlbyname("kern.safeboot", &safeboot, &sblen, NULL, 0) == 0 && safeboot != 0) {
 		kf_log(NULL, "no fixes: this is a Safe Boot");
 		return;

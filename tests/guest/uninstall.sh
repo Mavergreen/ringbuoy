@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: macOS-only -- uninstalls Ringbuoy from the 10.9 guest
 #   usage: uninstall.sh BUILD     BUILD: the build tree holding test-bin
-# spec: README.md "Reading and controlling it" -- uninstalling removes the kext, its LaunchDaemon and its entry in Apple's
+# spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- uninstalling removes the kext, its LaunchDaemon and its entry in Apple's
 #       exception list; the kernel stays patched, and working, until the next boot
 set -eu
 . "$(dirname "$0")/state-lib.sh"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- builds Ringbuoy.kext on any host; asks 10.9's kxld to link it (kextutil -n, no load) on 10.9 (RINGBUOY_TEST_PHASE)
-# spec: README.md "The kext" -- the kext is an MH_KEXT_BUNDLE exporting
+# spec: docs/HOW-IT-WORKS.md "The kext" -- the kext is an MH_KEXT_BUNDLE exporting
 #       only _kmod_info, reproducible, importing only from the 10.9 KPI libraries its Info.plist names (all
 #       13.0.0, never com.apple.kpi.private), with no IOKitPersonalities; its
 #       CFBundleVersion is one OSKext can parse that orders as the releases do (YYYYMMDD.N becomes YYMM.DD.N)
@@ -52,11 +52,11 @@ if compiling; then
   # platform: libkmod.a, linked last, supplies _start and _stop
   "$NM" -u "$@" | awk 'NF { print $NF }' | grep -v ':$' | LC_ALL=C sort -u | LC_ALL=C comm -23 - "$O/defined" \
     | grep -vx -e __start -e __stop > "$O/undefined" || true
-  # spec: README.md "The kext" -- kernel text is written with every CPU parked in a rendezvous, never
+  # spec: docs/HOW-IT-WORKS.md "The kext" -- kernel text is written with every CPU parked in a rendezvous, never
   #       with only this CPU's interrupts off
   grep -qx _mp_rendezvous_no_intrs "$O/undefined" || bad "it does not write kernel text through mp_rendezvous_no_intrs"
   grep -qx _ml_set_interrupts_enabled "$O/undefined" && bad "it still writes kernel text with only this CPU's interrupts off"
-  # spec: README.md "The kext" -- it reads kern.safeboot itself and applies nothing in a Safe Boot,
+  # spec: docs/HOW-IT-WORKS.md "The kext" -- it reads kern.safeboot itself and applies nothing in a Safe Boot,
   #       whoever loads it; and stop, with nothing applied, waits out the apply thread's last instructions (final
   #       review #1, #5)
   grep -qx _sysctlbyname "$O/undefined" || bad "it does not read kern.safeboot (sysctlbyname)"

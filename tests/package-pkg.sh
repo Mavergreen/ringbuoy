@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- builds the updater and the pkg, and reads the pkg with shipyard's pkg_read.sh
-# spec: README.md "Installation" -- the pkg installs the kext where 10.9 loads third-party kexts, the LaunchDaemon that
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the pkg installs the kext where 10.9 loads third-party kexts, the LaunchDaemon that
 #       loads it, the updater, and nothing else outside its own tree; uninstall knows of each
 set -eu
 cd "$(dirname "$0")/.."

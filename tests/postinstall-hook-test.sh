@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- runs the hook against a scratch volume, with a stand-in for launchctl
-# spec: README.md "Installation" -- the postinstall retires Wowfunhappy's KQueueScanContinuePatch from whatever volume it
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the postinstall retires Wowfunhappy's KQueueScanContinuePatch from whatever volume it
 #       installs to, and touches the running system's jobs only when that volume is the running one
 set -eu
 cd "$(dirname "$0")/.."
@@ -10,7 +10,7 @@ printf '#!/bin/sh\necho "$*" >> "%s/calls"\n[ "$1" != list ] || [ -f "%s/listed"
 # platform: kextstat -l -b ID prints nothing, and still exits 0, when ID is not loaded
 printf '#!/bin/sh\n[ "$*" = "-l -b dev.mavergreen.ringbuoy.kext" ] || exit 1\n[ ! -f "%s/kext" ] || echo "99 0 0xffffff7f80a00000 0x9000 0x9000 dev.mavergreen.ringbuoy.kext (2612.25.1)"\n' "$t" > "$t/kextstat"
 chmod +x "$t/launchctl" "$t/kextstat"; : > "$t/calls"
-# spec: README.md "Installation" -- the boot volume is ROOT empty; here its files are a scratch directory's, never this Mac's
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the boot volume is ROOT empty; here its files are a scratch directory's, never this Mac's
 sed -e "s|/bin/launchctl|$t/launchctl|g" -e "s|/usr/sbin/kextstat|$t/kextstat|g" -e "s|\"\$ROOT/|\"\${ROOT:-$t/boot}/|g" packaging/postinstall-hook.sh > "$t/hook"
 grep -v "^ *#" "$t/hook" | grep -v -e "$t/boot" -e "launchctl load " | grep -q '/Library/' && fail "a path in the hook does not start at \$ROOT, so this test would touch this Mac: $(cat "$t/hook")"
 grep -q "$t/launchctl" "$t/hook" || fail "the hook never runs /bin/launchctl, so it cannot load the daemon"
@@ -29,7 +29,7 @@ bd="$t/boot/Library/LaunchDaemons/wowfunhappy.KQueueScanContinuePatch-loader.pli
 L='load -w /Library/LaunchDaemons/dev.mavergreen.ringbuoy.kext.plist'
 SAY='ringbuoy: Ringbuoy is already loaded; this version takes over at the next boot'
 run() { : > "$t/calls"; ROOT= sh "$t/hook" 2> "$t/err" || fail "$1: the hook failed: $(cat "$t/err")"; }
-# spec: README.md "Installation" -- -w, because uninstalling disables the job with launchctl unload -w, and launchd
+# spec: docs/HOW-IT-WORKS.md "Installation" -- -w, because uninstalling disables the job with launchctl unload -w, and launchd
 #       remembers that after the plist is gone: a plain load would skip the job now and at every boot
 run "first install"
 grep -qx "unload $bd" "$t/calls" && [ ! -e "$bd" ] || fail "first install: his job was not unloaded and removed: $(cat "$t/calls")"

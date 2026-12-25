@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- a smoke test of kevent with kqueue_scan_restart applied: one thread
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- a smoke test of kevent with kqueue_scan_restart applied: one thread
    waits in kevent on a kqueue watching a pipe; another closes the kqueue. The wait must come back (10.9 wakes it
    THREAD_INTERRUPTED, xnu-2422.115.4 bsd/kern/kern_event.c kqueue_wakeup), and the machine must stay up.
    It does not reach the patched panic, which needs a stale THREAD_RESTART on the waiting thread. */

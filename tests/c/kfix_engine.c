@@ -102,7 +102,7 @@ user_attach_contract(void)
   "user_attach_disable", "global/named disable or exact-name matching failed");
 }
 
-/* Independent literals from the 13F1911 kqueue_stayqueued_drop sites (README.md "Its fixes"). */
+/* Independent literals from the 13F1911 kqueue_stayqueued_drop sites (docs/FIXES.md). */
 static void
 stayqueued_drop_contract(void)
 {
@@ -304,7 +304,7 @@ real_kernel(const char *path)
 	f.read(NULL, qs, qp->len, qat - k.text_vmaddr);
 	ok(kf_check_patch(qp, qs, &st, &why) == 0 && st == KF_NOT_APPLIED, "real_kqueue_bytes",
 	    "13F1911's _kqueue_scan+0x8dc does not hold kqueue_scan_restart's expected bytes");
-	/* spec: README.md "The kext" -- the backstop logs instead of panicking: the panic's own set-up, its
+	/* spec: docs/HOW-IT-WORKS.md "The kext" -- the backstop logs instead of panicking: the panic's own set-up, its
 	   call retargeted to printf, then error = EBADF. r12d is 0x23 on the one path in (_kqueue_scan+0x851), so
 	   mov r12b, 9 leaves it 9, and printf keeps r12 (callee-saved). */
 	ok(memcmp(qp->replace, qp->expect, 19) == 0 && qp->replace[19] == 0xe8
@@ -325,7 +325,7 @@ real_kernel(const char *path)
 	f.read(NULL, around + 1, 1, qat + qp->len - k.text_vmaddr);
 	ok(!fbt_hazard(around[0], qp->replace, qp->len, around[1]), "kq_fbt", "fbt could take a backstop byte for a return");
 
-	/* spec: README.md "The kext" -- wait_result_prepost: the preposted fast path of the unnamed
+	/* spec: docs/HOW-IT-WORKS.md "The kext" -- wait_result_prepost: the preposted fast path of the unnamed
 	   wait_queue_assert_wait64_locked (0xffffff800024eaa0, inside _wait_queue_set_unlink_one's symbol) stores
 	   THREAD_AWAKENED in thread->wait_result (+0x58) before it returns it, as xnu-2782 does */
 	ok(strcmp(wp->name, "wait_result_prepost") == 0 && strcmp(wp->anchor, "_wait_queue_set_unlink_one") == 0

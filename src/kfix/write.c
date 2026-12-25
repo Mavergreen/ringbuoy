@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- kernel text is written with every CPU parked: mp_rendezvous_no_intrs
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- kernel text is written with every CPU parked: mp_rendezvous_no_intrs
    (com.apple.kpi.unsupported) runs the action on each CPU with interrupts off and returns only once every CPU has
    finished it (xnu-2422.115.4 osfmk/i386/mp.c, mp_rendezvous: entry, action and exit barriers). The first CPU in
    writes, with its CR0.WP cleared and restored, each step checked; the rest wait at the exit barrier, so no CPU

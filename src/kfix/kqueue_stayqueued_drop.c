@@ -1,4 +1,4 @@
-/* spec: README.md "Its fixes" --
+/* spec: docs/FIXES.md --
    kqueue_stayqueued_drop: closing or dup2ing a char-device fd (KN_STAYQUEUED) while another thread runs
    kqueue_scan spins forever under kqlock(kq), triggering a 12s spinlock timeout panic: kqlock2knotedrop sets
    KN_DROPPING without clearing KN_STAYQUEUED, knote_process checks only KN_DISABLED (not KN_DROPPING), and

@@ -1,5 +1,5 @@
 # platform: macOS-only -- sent to the 10.9 guest's sh after state-lib.sh; OLD_BOOT is kern.boottime before the reboot
-# spec: README.md "Installation" -- the LaunchDaemon loads the kext at every boot
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the LaunchDaemon loads the kext at every boot
 #   exit 75: the guest has not rebooted yet, so ask again
 [ "$(sysctl -n kern.boottime)" != "$OLD_BOOT" ] || exit 75
 [ "$(sysctl -n kern.safeboot)" = 0 ] || { echo "FAIL: the guest came up in Safe Boot"; exit 1; }

@@ -2,7 +2,7 @@
 # platform: macOS-only -- reads the 10.9 guest's loaded kexts
 #   usage: preflight.sh [KEXT_ID...]     fails, naming it, when a kext that patches the kernel (or one of KEXT_ID) is
 #          already loaded: a patched kernel stays patched, so the tests would report on that kext's work
-# spec: README.md "Tests" -- each round needs a fresh boot of a kernel nothing has patched
+# spec: docs/HOW-IT-WORKS.md "Tests" -- each round needs a fresh boot of a kernel nothing has patched
 set -eu
 [ "$(sysctl -n kern.osversion)" = 13F1911 ] || { echo "FAIL: this guest runs $(sysctl -n kern.osversion), and every fix is 13F1911's"; exit 1; }
 fail=0

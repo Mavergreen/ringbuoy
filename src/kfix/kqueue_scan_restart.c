@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- kqueue_scan_restart: when a kevent wait ends THREAD_RESTART,
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- kqueue_scan_restart: when a kevent wait ends THREAD_RESTART,
    10.9's kqueue_scan_continue panics "invalid wait_result (3)" (xnu-2422.115.4 bsd/kern/kern_event.c,
    kqueue_scan_continue); newer xnu returns EBADF, and so does this. It logs the panic's own message instead,
    since with wait_result_prepost applied it is a backstop that should never fire.

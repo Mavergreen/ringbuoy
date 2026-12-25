@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: macOS-only -- installs a pkg in the 10.9 guest, twice
 #   usage: install-twice.sh PKG
-# spec: README.md "Installation" -- the first install loads the kext at once; an update succeeds while the kext runs, leaves
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the first install loads the kext at once; an update succeeds while the kext runs, leaves
 #       it running, and tells the installer's log when the new one starts
 set -eu
 . "$(dirname "$0")/state-lib.sh"

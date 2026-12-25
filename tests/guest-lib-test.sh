@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- reads kextd's messages, as 10.9 words them, from a sample log
-# spec: README.md "Installation" -- the guest scripts notice kextd refusing or warning about Ringbuoy.kext, and nothing else
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the guest scripts notice kextd refusing or warning about Ringbuoy.kext, and nothing else
 set -eu
 cd "$(dirname "$0")/.."
 . tests/guest/state-lib.sh

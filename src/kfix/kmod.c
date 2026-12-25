@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- the kext's identity, start and stop: it starts only on Darwin 13
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- the kext's identity, start and stop: it starts only on Darwin 13
    (10.9), applies its fixes, and refuses to stop once any fix is in the kernel, whose patched code would
    otherwise jump into an unloaded kext or lose its fix */
 #include <mach/mach_types.h>
@@ -22,7 +22,7 @@ extern int printf(const char *, ...);
 #error "build/build-kext.sh defines RINGBUOY_VERSION, the bundle's CFBundleVersion"
 #endif
 
-/* spec: README.md "The kext" -- the fixes resolve /mach_kernel on a kernel thread of their own, so the
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- the fixes resolve /mach_kernel on a kernel thread of their own, so the
    kernel's credentials and the real root open it, never kextd's view; start waits for that thread */
 static lck_grp_t *kf_grp;
 static lck_mtx_t *kf_lock;

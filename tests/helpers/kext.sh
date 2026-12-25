@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- builds Ringbuoy.kext's objects and Info.plist into a scratch directory
-# spec: README.md "The kext" -- what the kext tests share
+# spec: docs/HOW-IT-WORKS.md "The kext" -- what the kext tests share
 py="$(command -v python3 || command -v python)" || { echo "FAIL: no python3 or python to read Info.plist"; exit 1; }
 plist() { "$py" tests/helpers/plist.py "$@"; }
 kext_build() { # kext_build OUT [VERSION]

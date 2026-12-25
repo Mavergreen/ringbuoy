@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- what kmod.c and the fixes share; all of it stays private */
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- what kmod.c and the fixes share; all of it stays private */
 #ifndef RINGBUOY_H
 #define RINGBUOY_H
 #define KF_LOG "Ringbuoy: "
@@ -23,7 +23,7 @@ extern int kf_signal_target_exit_state;
 int kf_signal_target_exit_apply(const uint64_t *v, const int *found, uint64_t slide, const struct rk_kernel *k,
     struct kf_claims *claims, const char **why);
 void kf_apply_all(void);
-/* spec: README.md "Reading and controlling it" -- logs "Ringbuoy: <fix>: <what>", or the line alone for a
+/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- logs "Ringbuoy: <fix>: <what>", or the line alone for a
    NULL fix, and makes <what> (or the line) that fix's (or every fix's) debug.ringbuoy_why */
 #define KF_WHY_LEN 160
 void kf_log(const char *fix, const char *fmt, ...) __attribute__((format(printf, 2, 3)));

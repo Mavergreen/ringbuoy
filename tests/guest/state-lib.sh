@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- sourced, or sent ahead of a script, in the 10.9 guest; tests/guest-lib-test.sh sources it anywhere
-# spec: README.md "Reading and controlling it" -- all_applied LABEL: every fix's sysctl is 1
+# spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- all_applied LABEL: every fix's sysctl is 1
 all_applied() {
   for _f in kqueue_scan_restart wait_result_prepost user_attach_trigger signal_target_exit kqueue_stayqueued_drop; do
     _v="$(sysctl -n debug.ringbuoy.$_f 2>/dev/null || echo absent)"

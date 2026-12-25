@@ -1,5 +1,5 @@
 /*
- * spec: README.md "The kext" -- disposable-guest runtime test for kqueue_stayqueued_drop.
+ * spec: docs/HOW-IT-WORKS.md "The kext" -- disposable-guest runtime test for kqueue_stayqueued_drop.
  * Links directly against stock libSystem (never Recaulk's close/kevent shim) and exercises PTY
  * knotes without EV_DELETE before close(fd)/close(kq) across concurrent threads on 2+ CPUs.
  *   usage: kfix_stayqueued_drop [ITERATIONS]   (default 2000)

@@ -1,4 +1,4 @@
-/* spec: README.md "Tests" -- TEST ONLY, never shipped: widens the race
+/* spec: docs/HOW-IT-WORKS.md "Tests" -- TEST ONLY, never shipped: widens the race
    signal_target_exit fixes, so a stress can hit it in minutes instead of days. psignal_internal picks a target
    thread without a reference and later calls thread_abort_safely on it (xnu-2422.115.4 bsd/kern/kern_sig.c:2164);
    this retargets that one call, through a trampoline in kernel padding, to a handler that waits first, so a picked

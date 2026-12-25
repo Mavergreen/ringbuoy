@@ -219,7 +219,7 @@ jobs:
           if-no-files-found: error
           path: dist/*
 
-  # spec: README.md "Tests" -- this run's pkg on a real 10.9.5 guest: installed, installed again over itself, tested,
+  # spec: docs/HOW-IT-WORKS.md "Tests" -- this run's pkg on a real 10.9.5 guest: installed, installed again over itself, tested,
   #       uninstalled, reinstalled and rebooted. A fork's pull request gets no secrets, so cannot boot the guest, and never
   #       publishes: it skips this.
   on-mavericks:
@@ -293,7 +293,7 @@ jobs:
             *) echo "::error::after a reboot the kext was not running as it should (exit $rc)"; exit 1 ;;
           esac
 
-  # spec: README.md "Tests" -- the round that starts from Wowfunhappy's kext, in a guest of its own; the pkg is not
+  # spec: docs/HOW-IT-WORKS.md "Tests" -- the round that starts from Wowfunhappy's kext, in a guest of its own; the pkg is not
   #       installed, since installing it loads the kext
   on-mavericks-foreign:
     needs: [build]

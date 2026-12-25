@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- wait_result_prepost's reproducer (tests/kfix-wait-result-kit.sh).
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- wait_result_prepost's reproducer (tests/kfix-wait-result-kit.sh).
    One thread (the waiter) leaves a known wait_result behind, then calls kevent with no timeout on a kqueue
    watching a Mach port set; another (the sender) sends a message to a port in that set a little later, so that
    it may land between kevent's scan and its wait. Unfixed, that wait takes the preposted fast path and

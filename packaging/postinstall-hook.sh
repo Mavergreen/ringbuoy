@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: README.md "Installation" -- kqueue_scan_restart replaces Wowfunhappy's KQueueScanContinuePatch, so his kext and
+# spec: docs/HOW-IT-WORKS.md "Installation" -- kqueue_scan_restart replaces Wowfunhappy's KQueueScanContinuePatch, so his kext and
 #       its LaunchDaemon go from any target volume. On the boot volume his job is unloaded first; a kernel his kext
 #       already patched stays patched until reboot. A failure here is logged, never fatal.
 _wd="$ROOT/Library/LaunchDaemons/wowfunhappy.KQueueScanContinuePatch-loader.plist"
@@ -10,11 +10,11 @@ if [ -z "$ROOT" ] && [ -f "$_wd" ]; then
 fi
 rm -f "$_wd" || echo "ringbuoy: could not remove $_wd" >&2
 rm -rf "$ROOT/Library/Extensions/KQueueScanContinuePatch.kext" || echo "ringbuoy: could not remove KQueueScanContinuePatch.kext" >&2
-# spec: README.md "Installation" -- shipyard's generated postinstall (stage_product --boot-kext) has already listed the
+# spec: docs/HOW-IT-WORKS.md "Installation" -- shipyard's generated postinstall (stage_product --boot-kext) has already listed the
 #       kext as an allowed unsigned one and restarted kextd on the boot volume
 if [ -z "$ROOT" ]; then
   _id=dev.mavergreen.ringbuoy.kext
-  # spec: README.md "Ringbuoy" -- the kernel keeps a kext that has patched it, so over a running one this version waits
+  # spec: docs/HOW-IT-WORKS.md "Installation" -- the kernel keeps a kext that has patched it, so over a running one this version waits
   # platform: guarded macOS-only call -- only when $ROOT is empty: the boot volume, where installer runs on 10.9
   _on="$(/usr/sbin/kextstat -l -b $_id 2>/dev/null | grep $_id)" || _on=
   [ -z "$_on" ] || echo "ringbuoy: Ringbuoy is already loaded; this version takes over at the next boot" >&2

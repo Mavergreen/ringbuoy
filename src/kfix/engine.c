@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- a fix changes only bytes it has verified, stands down over its own
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- a fix changes only bytes it has verified, stands down over its own
    replacement (another kext applied it), and the ringbuoy boot-arg turns fixes off */
 #include <sys/errno.h>
 #include <string.h>
@@ -201,7 +201,7 @@ kf_trampoline_fbt_safe(const uint8_t tr[KF_TRAMPOLINE_LEN], uint8_t next)
 	return 1;
 }
 
-/* spec: README.md "Reading and controlling it" -- two fixes whose writes share bytes, or a 64-byte line, could each
+/* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- two fixes whose writes share bytes, or a 64-byte line, could each
    have checked its own expected bytes and still break the other; the later is refused */
 #define KF_LINE 64ULL
 

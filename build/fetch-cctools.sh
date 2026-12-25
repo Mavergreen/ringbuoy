@@ -3,7 +3,7 @@
 # usage: sh build/fetch-cctools.sh OUTDIR -- prints OUTDIR/cctools, holding bin/ld and bin/nmedit: Mavergreen cctools at
 #        components/cctools/version, from its Linux archive on Linux and its pkg on a Mac (CCTOOLS_HOST=linux or mac
 #        overrides), each verified against the release's SHA256SUMS
-# spec: README.md "The kext" -- cctools' ld64 writes MH_KEXT_BUNDLE on every host, so the kext
+# spec: docs/HOW-IT-WORKS.md "The kext" -- cctools' ld64 writes MH_KEXT_BUNDLE on every host, so the kext
 #       links the same on Linux, a modern Mac and 10.9
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"

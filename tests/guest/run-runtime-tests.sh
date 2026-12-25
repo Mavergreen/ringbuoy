@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- POSIX sh and perl 5, both on stock 10.9; the on-mavericks job runs it there
-# spec: README.md "Tests" -- the runtime half of each runtime test (every tests/*.sh marked
+# spec: docs/HOW-IT-WORKS.md "Tests" -- the runtime half of each runtime test (every tests/*.sh marked
 #       (RINGBUOY_TEST_PHASE) on line 2 with a runtime_half line, or those named) against RINGBUOY_BUILD
 #       each under a bound (RINGBUOY_GUEST_TEST_BOUND, default 300 s) that kills it and all it started,
 #       and all within a budget (RINGBUOY_GUEST_BUDGET, default 2700 s) past which the rest are named as

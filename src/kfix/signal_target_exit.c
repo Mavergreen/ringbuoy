@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- signal_target_exit: 10.9's psignal_internal picks a target thread
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- signal_target_exit: 10.9's psignal_internal picks a target thread
    (get_signalthread, check_actforsig in osfmk/kern/bsd_kern.c) without taking a reference, then calls
    thread_abort_safely on it (xnu-2422.115.4 bsd/kern/kern_sig.c:2164), all while holding the target process's
    P_LINSIGNAL (kern_sig.c:1774-1802 to 2167). If that thread exits and is freed in between, thread_abort_safely

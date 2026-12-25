@@ -1,4 +1,4 @@
-/* spec: README.md "The kext" -- the kmod glue Xcode generates for KQueueScanContinuePatch, which
+/* spec: docs/HOW-IT-WORKS.md "The kext" -- the kmod glue Xcode generates for KQueueScanContinuePatch, which
    tests/kfix-runtime-test.sh builds unchanged from Wowfunhappy's gist (KQueueScanContinuePatch.c here, CC-0:
    https://gist.github.com/Wowfunhappy/8212f5bea4c601ac9a6297789f232321, comment 6488041) for its foreign round */
 #include <mach/mach_types.h>

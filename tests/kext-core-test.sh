@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- builds an x86_64 program from src/kext/core.c; runs it on 10.9 (RINGBUOY_TEST_PHASE)
-# spec: README.md "The kext" -- the version gate, and the kernel-file reader against malformed
+# spec: docs/HOW-IT-WORKS.md "The kext" -- the version gate, and the kernel-file reader against malformed
 #       files (short or overlong load commands, tables past the file, names past the string table, a fat
 #       slice past the file, a live header walk that would leave sizeofcmds), then against 10.9's /mach_kernel
 set -eu

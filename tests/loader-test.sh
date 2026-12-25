@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- runs the LaunchDaemon's own command with stand-ins for sysctl and kextload
-# spec: README.md "Installation" -- the LaunchDaemon loads the kext at every boot except a Safe Boot, which is the way
+# spec: docs/HOW-IT-WORKS.md "Installation" -- the LaunchDaemon loads the kext at every boot except a Safe Boot, which is the way
 #       back for a Mac a patched kernel keeps from starting
 set -eu
 cd "$(dirname "$0")/.."

@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: README.md "Tests" -- a runtime test builds on any host and runs on 10.9; RINGBUOY_TEST_PHASE says
+# spec: docs/HOW-IT-WORKS.md "Tests" -- a runtime test builds on any host and runs on 10.9; RINGBUOY_TEST_PHASE says
 #       which half (build, run, both) this run does. Unset, both on Darwin 13 and build elsewhere.
 if [ -z "${RINGBUOY_TEST_PHASE:-}" ]; then
   if [ "$(uname -s)" = Darwin ] && [ "$(uname -r | cut -d. -f1)" = 13 ]; then
@@ -31,7 +31,7 @@ else
   B="$(cd "$RINGBUOY_BUILD" && pwd -P)"
 fi
 
-# spec: README.md "Tests" -- tbin NAME: where this test's program NAME is built, in test-bin/
+# spec: docs/HOW-IT-WORKS.md "Tests" -- tbin NAME: where this test's program NAME is built, in test-bin/
 tbin() {
   _tb_dir="$B/test-bin/$(basename "$0" .sh)"
   if compiling; then mkdir -p "$_tb_dir"; fi
@@ -52,7 +52,7 @@ check_loads() {
   return $_cl_rc
 }
 
-# spec: README.md "Tests" -- runtime_half: the build half ends here; what follows runs on 10.9
+# spec: docs/HOW-IT-WORKS.md "Tests" -- runtime_half: the build half ends here; what follows runs on 10.9
 runtime_half() {
   if [ "$RINGBUOY_TEST_PHASE" = build ]; then
     echo "$(basename "$0"): built; its runtime half runs on the 10.9 guest"
