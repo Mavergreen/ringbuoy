@@ -3,31 +3,35 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>English</string>
 	<key>CFBundleExecutable</key>
-	<string>$(EXECUTABLE_NAME)</string>
+	<string>Ringbuoy</string>
 	<key>CFBundleIdentifier</key>
-	<string>wowfunhappy.$(PRODUCT_NAME:rfc1034identifier)</string>
+	<string>dev.mavergreen.ringbuoy.kext</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Ringbuoy</string>
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>@RELEASE@</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>@BUNDLE_VERSION@</string>
+	<key>OSBundleCompatibleVersion</key>
+	<string>1.0.0</string>
 	<key>OSBundleLibraries</key>
 	<dict>
-		<key>com.apple.kpi.iokit</key>
-		<string>10.0.0</string>
+		<key>com.apple.kpi.bsd</key>
+		<string>13.0.0</string>
 		<key>com.apple.kpi.libkern</key>
-		<string>10.0.0</string>
+		<string>13.0.0</string>
+		<key>com.apple.kpi.mach</key>
+		<string>13.0.0</string>
 		<key>com.apple.kpi.unsupported</key>
-		<string>10.0.0</string>
+		<string>13.0.0</string>
 	</dict>
 </dict>
 </plist>
