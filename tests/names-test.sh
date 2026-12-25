@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 fail=0
 for f in $(git grep -Iil recaulk || :); do
   case "$f" in
-    src/kext/*|src/kfix/shared.c|src/kfix/NOTICE.md|INGREDIENTS.md|docs/FIXES.md|docs/HOW-IT-WORKS.md|tests/names-test.sh) ;;
+    src/kext/*|src/kfix/shared.c|src/kfix/NOTICE.md|INGREDIENTS.md|README.md|docs/FIXES.md|docs/HOW-IT-WORKS.md|tests/names-test.sh) ;;
     tests/fixtures/kpi-10.9/PROVENANCE.md|tests/kfix-runtime-test.sh|tests/c/kfix_stayqueued_drop.c) ;;
     tests/guest/preflight.sh) ;;
     *) echo "FAIL: $f names Recaulk: $(git grep -Iin recaulk -- "$f" | head -2)"; fail=1 ;;

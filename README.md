@@ -4,6 +4,8 @@ A `kext` to fix kernel bugs that cause panics and hangs in Mac OS X 10.9 Maveric
 
 Requires the final 10.9.5 security update (kernel 13F1911).
 
+Recaulk 20261223.2 and earlier include these fixes, so you don't need both.
+
 ## Troubleshooting
 
 If your Mac misbehaves, boot while holding down Shift for Safe Boot.
