@@ -18,8 +18,6 @@ Debt, each with its exit:
 
 - `src/kext/` is a byte-for-byte copy of four files Recaulk's RecaulkKPI.kext also compiles. Each kext compiles its own,
   so a fault in one cannot stop the other. Exit: a second real change to these files, or a shared home for them.
-- `build/build-kext.sh` and `build/fetch-cctools.sh` are copies of Recaulk's. Exit: shipyard's shared kext build
-  (shipyard QUEUE 392).
 
 ## Versioning
 
