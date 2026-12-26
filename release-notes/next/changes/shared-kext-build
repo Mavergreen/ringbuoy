@@ -1,0 +1,1 @@
+The kernel fixes themselves are unchanged; Ringbuoy's kext is now built by the same script as Recaulk's.
