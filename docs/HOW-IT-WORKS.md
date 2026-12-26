@@ -61,7 +61,8 @@ Ringbuoy removes it, and the kernel is unpatched at the next boot.
 
 `VERSION=YYYYMMDD.N sh build/build-kext.sh OUT` builds `OUT/Ringbuoy.kext` on Linux, a modern Mac or 10.9. clang22
 compiles it. 10.9's loader accepts only `MH_KEXT_BUNDLE`, which clang22's lld can't write, so Mavergreen cctools' ld64
-links it with `-kext`. Both are pinned in `components/`, and two builds are byte-identical.
+links it with `-kext`. Both are pinned in `components/`, and two builds are byte-identical. The build itself is
+shipyard's `build-kext.sh`, which Recaulk shares.
 
 ## Tests
 
