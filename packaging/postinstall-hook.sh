@@ -14,6 +14,7 @@ rm -rf "$ROOT/Library/Extensions/KQueueScanContinuePatch.kext" || echo "ringbuoy
 #       kext as an allowed unsigned one and restarted kextd on the boot volume
 if [ -z "$ROOT" ]; then
   _id=dev.mavergreen.ringbuoy.kext
+  echo "ringbuoy: restart after updating Ringbuoy or Recaulk to use the new versions" >&2
   # spec: docs/HOW-IT-WORKS.md "Installation" -- the kernel keeps a kext that has patched it, so over a running one this version waits
   # platform: guarded macOS-only call -- only when $ROOT is empty: the boot volume, where installer runs on 10.9
   _on="$(/usr/sbin/kextstat -l -b $_id 2>/dev/null | grep $_id)" || _on=

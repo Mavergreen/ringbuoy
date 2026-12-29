@@ -49,6 +49,37 @@ P="$tmp/files/usr/local/mavergreen/ringbuoy"
 for o in Library/Extensions/Ringbuoy.kext Library/LaunchDaemons/$ID.kext.plist; do
   grep -q "$o" "$P/mavergreen.plist" || bad "the manifest's outside list lacks $o, so uninstall would leave it"
 done
+rc="$(cat "${RECAULK_PREFIX:?set RECAULK_PREFIX}/share/recaulk/version")"
+loader="$tmp/files/Library/LaunchDaemons/$ID.kext.plist"
+grep -qF "Recaulk $rc or newer" "$loader" || bad "loader has no minimum version"
+grep -qF '@PROVIDER_VERSION@' "$loader" && bad "unexpanded loader token"
+volume="$tmp/volume"
+tree="$volume/usr/local/mavergreen"
+mkdir -p "$tree/recaulk" "$tree/ringbuoy"
+echo original > "$tree/ringbuoy/sentinel"
+preflight() { sh "$tmp/out/pkg-scripts/preinstall" /test.pkg "$volume/" "$volume/" 2>"$tmp/err"; }
+for installed in missing 20000101.1; do
+  if [ "$installed" != missing ]; then
+    printf '<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$installed" > "$tree/recaulk/mavergreen.plist"
+  fi
+  if preflight; then bad "accepted $installed"; fi
+  grep -q 'needs recaulk' "$tmp/err" || bad "unexpected refusal for $installed"
+  [ "$(cat "$tree/ringbuoy/sentinel")" = original ] || bad "refusal changed installed files"
+done
+newer="$(printf '%s\n' "$rc" | awk -F. '{print $1 "." ($2+1)}')"
+for installed in "$rc" "$newer"; do
+  printf '<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$installed" > "$tree/recaulk/mavergreen.plist"
+  preflight || bad "dependency $installed rejected: $(cat "$tmp/err")"
+done
+py="$(command -v python3 || command -v python2.7)"
+"$py" - "$P/mavergreen.plist" "$rc" <<'PYTHON'
+import plistlib, sys
+with open(sys.argv[1], 'rb') as f:
+    manifest = plistlib.load(f) if hasattr(plistlib, "load") else plistlib.readPlist(f)
+    if manifest.get("requires") != ["recaulk>=" + sys.argv[2]]:
+        raise SystemExit("missing or incorrect Recaulk requirement")
+PYTHON
+grep -qF "$rc" "$tmp/out/build-info-release.txt" || bad "Recaulk version missing from build info"
 for f in pre-uninstall kext-sig-exception; do [ -x "$P/libexec/mavergreen/$f" ] || bad "the pkg has no libexec/mavergreen/$f"; done
 [ "$fail" = 0 ] && echo "package-pkg OK"
 exit $fail

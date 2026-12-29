@@ -11,7 +11,12 @@ if compiling; then
   "$CC" $FLAGS -arch x86_64 -Wall -Wextra -Werror -Isrc/kext tests/c/kfix_engine.c src/kfix/engine.c src/kext/core.c \
     src/kfix/kqueue_scan_restart.c src/kfix/wait_result_prepost.c src/kfix/user_attach_trigger.c \
     src/kfix/kqueue_stayqueued_drop.c -o "$(tbin engine)"
-  check_loads "$(tbin engine)"
+  . build/provider.sh
+  "$CC" $FLAGS -arch x86_64 -Wall -Wextra -Werror -I"$rc_include" tests/c/provider_client.c src/kfix/engine.c \
+    src/kfix/kqueue_scan_restart.c src/kfix/wait_result_prepost.c src/kfix/user_attach_trigger.c \
+    src/kfix/kqueue_stayqueued_drop.c -o "$(tbin provider-client)"
+  check_loads "$(tbin engine)" "$(tbin provider-client)"
 fi
 runtime_half
+"$(tbin provider-client)"
 "$(tbin engine)" /mach_kernel

@@ -2,4 +2,4 @@
 #include "../../../src/kext/core.c"
 #include "../../../src/kext/kresolve.c"
 #include "../../../src/kfix/engine.c"
-#include "../../../src/kfix/write.c"
+#include "writer.inc"

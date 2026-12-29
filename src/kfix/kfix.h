@@ -13,15 +13,13 @@ extern const struct kf_patch kf_user_attach_trigger;
 extern int kf_user_attach_trigger_state;
 extern const struct kf_multipatch kf_kqueue_stayqueued_drop;
 extern int kf_kqueue_stayqueued_drop_state;
-#include "core.h"
+
 #define KF_STE_NSYMS 7
 extern const char *const kf_ste_syms[KF_STE_NSYMS];
 extern int kf_signal_target_exit_state;
-/* v[i], found[i]: kf_ste_syms[i]'s unslid value from /mach_kernel */
-/* claims: the kernel text earlier fixes wrote; the hook's two spans are checked against it before any write, and
-   recorded in it once both writes took */
-int kf_signal_target_exit_apply(const uint64_t *v, const int *found, uint64_t slide, const struct rk_kernel *k,
-    struct kf_claims *claims, const char **why);
+struct kp_kernel;
+struct kp_site;
+int kf_signal_plan(const uint64_t *, const struct kp_kernel *, struct kp_site *, const char **);
 void kf_apply_all(void);
 /* spec: docs/HOW-IT-WORKS.md "Reading and controlling it" -- logs "Ringbuoy: <fix>: <what>", or the line alone for a
    NULL fix, and makes <what> (or the line) that fix's (or every fix's) debug.ringbuoy_why */
@@ -33,16 +31,6 @@ extern char kf_why_user_attach_trigger[KF_WHY_LEN];
 extern char kf_why_signal_target_exit[KF_WHY_LEN];
 extern char kf_why_kqueue_stayqueued_drop[KF_WHY_LEN];
 int kf_any_applied(void);
-struct kf_write_op {
-	void *dst;
-	const void *src;
-	size_t len;
-};
-/* writes len bytes (or nops spans in one rendezvous) of kernel text with every CPU parked; 0, EINVAL (bad args), or
-   EIO: nothing written (CR0.WP would not clear), or the bytes read back differ, and the site(s) may hold part of
-   the write */
-int kf_write_texts(const struct kf_write_op *ops, size_t nops);
-int kf_write_text(void *dst, const void *src, size_t len);
 int kf_sysctl_start(void);
 void kf_sysctl_stop(void);
 #endif

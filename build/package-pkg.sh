@@ -9,6 +9,7 @@ MAVERICKS_ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export MAVERICKS_ROOT
 : "${VERSION:?package-pkg: VERSION (full version) required}"
 [ -x "$UPD_APP/Contents/MacOS/ringbuoy-updater" ] \
   || { echo "package-pkg: $UPD_APP has no executable Contents/MacOS/ringbuoy-updater -- not a built updater; run build/build-updater.sh" >&2; exit 1; }
+. "$MAVERICKS_ROOT/build/provider.sh"
 OUT="${OUT:-$(ringbuoy_build_dir)/out}"
 ID=dev.mavergreen.ringbuoy
 STAGE="$OUT/pkg-root"
@@ -21,7 +22,7 @@ sh "$MAVERICKS_ROOT/build/build-kext.sh" "$OUT/kext" >&2
 K="$STAGE/Library/Extensions/Ringbuoy.kext"
 mkdir -p "$STAGE/Library/Extensions" "$STAGE/Library/LaunchDaemons"
 cp -R "$OUT/kext/Ringbuoy.kext" "$K"
-cp "$MAVERICKS_ROOT/packaging/loader.plist" "$STAGE/Library/LaunchDaemons/$ID.kext.plist"
+sed "s/@PROVIDER_VERSION@/$rc/g" "$MAVERICKS_ROOT/packaging/loader.plist" > "$STAGE/Library/LaunchDaemons/$ID.kext.plist"
 # platform: kextd refuses a kext writable by anyone but root (kext_tools 10.9, checkFileOwnership), and launchd such a plist
 find "$K" -type d -exec chmod 755 {} +
 find "$K" -type f -exec chmod 644 {} +
@@ -31,7 +32,7 @@ chmod 644 "$STAGE/Library/LaunchDaemons/$ID.kext.plist"
 sh "$SHIPYARD_SCRIPTS/stage_product.sh" --stage "$STAGE" --product ringbuoy \
   --name "Ringbuoy for Mavericks" --version "$VERSION" --updater-app "$UPD_APP" \
   --postinstall-hook "$MAVERICKS_ROOT/packaging/postinstall-hook.sh" --scripts-out "$SCR" \
-  --boot-kext $ID.kext >&2
+  --requires "recaulk>=$rc" --boot-kext $ID.kext >&2
 mkdir "$OUT/component"
 sh "$SHIPYARD_SCRIPTS/build_component_pkg.sh" --root "$STAGE" --identifier $ID --version "$VERSION" --scripts "$SCR" \
   --install-location / --out "$OUT/component/ringbuoy-component.pkg" >&2
@@ -42,5 +43,5 @@ sh "$SHIPYARD_SCRIPTS/set_install_floor.sh" --identifier $ID --title "Ringbuoy f
 pin() { tr -d ' \t\n' < "$MAVERICKS_ROOT/components/$1/version"; }
 sh "$SHIPYARD_SCRIPTS/build-info.sh" "$OUT/build-info-release.txt" variant=release arch=x86_64 \
   prefix=/usr/local/mavergreen/ringbuoy pkg="ringbuoy-$VERSION.pkg" identifier=$ID \
-  clang22="$(pin clang22)" cctools="$(pin cctools)"
+  recaulk="$rc" recaulk-header-sha256="$rc_header" clang22="$(pin clang22)" cctools="$(pin cctools)"
 printf '%s\n' "$final"

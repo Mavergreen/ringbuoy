@@ -4,16 +4,6 @@
 #include <mach/mach_types.h>
 #include <mach/kmod.h>
 #include <libkern/version.h>
-#include <kern/locks.h>
-#include <kern/sched_prim.h>
-#include <kern/thread.h>
-#include <kern/clock.h>
-
-/* platform: com.apple.kpi.unsupported exports delay (xnu-2422.115.4 osfmk/kern/clock.h, KERNEL_PRIVATE there) */
-extern void delay(int usec);
-#include <sys/types.h>
-#include <sys/vnode.h>
-#include "core.h"
 #include "kfix.h"
 
 extern int printf(const char *, ...);
@@ -22,61 +12,14 @@ extern int printf(const char *, ...);
 #error "build/build-kext.sh defines RINGBUOY_VERSION, the bundle's CFBundleVersion"
 #endif
 
-/* spec: docs/HOW-IT-WORKS.md "The kext" -- the fixes resolve /mach_kernel on a kernel thread of their own, so the
-   kernel's credentials and the real root open it, never kextd's view; start waits for that thread */
-static lck_grp_t *kf_grp;
-static lck_mtx_t *kf_lock;
-static int kf_done;
-
-static void
-kf_apply_thread(void *arg, wait_result_t wr)
-{
-	(void)arg;
-	(void)wr;
-	kf_apply_all();
-	lck_mtx_lock(kf_lock);
-	kf_done = 1;
-	thread_wakeup((event_t)&kf_done);
-	lck_mtx_unlock(kf_lock);
-}
-
-static void
-kf_apply_on_thread(void)
-{
-	thread_t t;
-	vnode_t root = vfs_rootvnode();
-	if (root == NULLVP) {
-		kf_log(NULL, "no fixes: the root filesystem is not mounted yet (load it from its LaunchDaemon)");
-		return;
-	}
-	vnode_put(root);
-	kf_done = 0;
-	if (kernel_thread_start(kf_apply_thread, NULL, &t) != KERN_SUCCESS) {
-		kf_log(NULL, "no fixes: cannot start the thread that applies them");
-		return;
-	}
-	thread_deallocate(t);
-	lck_mtx_lock(kf_lock);
-	while (!kf_done)
-		lck_mtx_sleep(kf_lock, LCK_SLEEP_DEFAULT, (event_t)&kf_done, THREAD_UNINT);
-	lck_mtx_unlock(kf_lock);
-}
-
 static kern_return_t
 kf_start(kmod_info_t *ki, void *data)
 {
 	(void)ki;
 	(void)data;
-	if (!rk_kernel_supported(version_major)) {
+	if (version_major != 13) {
 		printf(KF_LOG "not starting: this kernel is Darwin %d, and Ringbuoy fixes Darwin 13 (10.9) only\n",
 		    version_major);
-		return KERN_FAILURE;
-	}
-	if ((kf_grp = lck_grp_alloc_init("Ringbuoy", LCK_GRP_ATTR_NULL)) == NULL ||
-	    (kf_lock = lck_mtx_alloc_init(kf_grp, LCK_ATTR_NULL)) == NULL) {
-		printf(KF_LOG "not starting: cannot allocate its lock\n");
-		if (kf_grp != NULL)
-			lck_grp_free(kf_grp);
 		return KERN_FAILURE;
 	}
 	if (kf_sysctl_start() != 0) {
@@ -84,7 +27,7 @@ kf_start(kmod_info_t *ki, void *data)
 		return KERN_FAILURE;
 	}
 	printf(KF_LOG "started " RINGBUOY_VERSION "\n");
-	kf_apply_on_thread();
+	kf_apply_all();
 	return KERN_SUCCESS;
 }
 
@@ -97,12 +40,7 @@ kf_stop(kmod_info_t *ki, void *data)
 		printf(KF_LOG "not stopping: a fix is in the kernel; it goes at reboot\n");
 		return KERN_FAILURE;
 	}
-	/* The apply thread wakes start while it still runs this kext's code (the unlock, its return);
-	   give it time to leave before the kext's memory goes */
-	delay(100 * 1000);
 	kf_sysctl_stop();
-	lck_mtx_free(kf_lock, kf_grp);
-	lck_grp_free(kf_grp);
 	return KERN_SUCCESS;
 }
 

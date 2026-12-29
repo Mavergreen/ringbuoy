@@ -12,7 +12,12 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:?usage: VERSION=YYYYMMDD.N sh build/build-kext.sh OUT}"
 : "${VERSION:?build-kext: VERSION (YYYYMMDD.N) required}"
 ringbuoy_tools
+inc="$MAVERICKS_ROOT/src/kext"
+if [ "${KEXT_NAME:-Ringbuoy}" = Ringbuoy ]; then
+  . "$SELF/provider.sh"
+  inc="$rc_include"
+fi
 cctools="$(sh "$SHIPYARD_SCRIPTS/fetch_cctools.sh" "$MAVERICKS_ROOT/components/cctools" "$OUT/tools/cctools")"
 sh "$SHIPYARD_SCRIPTS/build-kext.sh" --name "${KEXT_NAME:-Ringbuoy}" --src "${KEXT_SRC:-$MAVERICKS_ROOT/src/kfix}" \
-  --include "$MAVERICKS_ROOT/src/kext" --version "$VERSION" --version-macro RINGBUOY_VERSION \
+  --include "$inc" --version "$VERSION" --version-macro RINGBUOY_VERSION \
   --clang22 "$CL" --cctools "$cctools" ${SDK:+--sdk "$SDK"} "$OUT" -- ${KEXT_CFLAGS:-}

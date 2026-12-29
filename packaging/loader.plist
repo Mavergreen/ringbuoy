@@ -8,7 +8,7 @@
 	<array>
 		<string>/bin/sh</string>
 		<string>-c</string>
-		<string>[ "$(/usr/sbin/sysctl -n kern.safeboot 2&gt;/dev/null)" = 1 ] &amp;&amp; { echo "Ringbuoy: not loading: Safe Boot"; exit 0; }; exec /sbin/kextload /Library/Extensions/Ringbuoy.kext</string>
+		<string>[ "$(/usr/sbin/sysctl -n kern.safeboot 2&gt;/dev/null)" = 1 ] &amp;&amp; { echo "Ringbuoy: not loading: Safe Boot"; exit 0; }; /sbin/kextload /Library/Extensions/Ringbuoy.kext || { rc=$?; echo "Ringbuoy: check that Recaulk @PROVIDER_VERSION@ or newer is installed and restart after updates" &gt;&amp;2; exit "$rc"; }</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

@@ -11,6 +11,7 @@
 #include <sys/errno.h>
 #include <string.h>
 #include "kfix.h"
+#include <kpatch.h>
 
 extern int printf(const char *, ...);
 extern int snprintf(char *, size_t, const char *, ...);
@@ -69,39 +70,34 @@ enum { S_FN, S_FN_END, S_CLEANUP, S_GAP_FN, S_START, S_END, S_KERNPROC };
 int kf_signal_target_exit_state = KF_NOT_APPLIED;
 
 int
-kf_signal_target_exit_apply(const uint64_t *v, const int *found, uint64_t slide, const struct rk_kernel *k,
-    struct kf_claims *claims, const char **why)
+kf_signal_plan(const uint64_t *v, const struct kp_kernel *k, struct kp_site *sites, const char **why)
 {
-	for (int i = 0; i < KF_STE_NSYMS; i++) {
-		if (!found[i]) {
-			*why = "a symbol it needs is not in /mach_kernel";
-			return ESRCH;
-		}
-	}
 	for (int i = 0; i < KF_STE_NSYMS; i++) {
 		if (i == S_KERNPROC)
 			continue;
-		if (v[i] < k->text_vmaddr || v[i] - k->text_vmaddr >= k->text_vmsize) {
+		if (v[i] < k->text || v[i] - k->text >= k->text_size) {
 			*why = "a function it needs lies outside the kernel's __TEXT";
 			return ESRCH;
 		}
 	}
-	if (v[S_FN_END] <= v[S_FN] || v[S_FN_END] - v[S_FN] > 4096 || v[S_GAP_FN] < k->text_vmaddr + 15) {
+	if (k->text_size < STE_VFORK_CHECK_AT + sizeof ste_vfork_check ||
+            v[S_CLEANUP] - k->text > k->text_size - STE_VFORK_CHECK_AT - sizeof ste_vfork_check ||
+            v[S_FN_END] <= v[S_FN] || v[S_FN_END] - v[S_FN] > 4096 || v[S_GAP_FN] < k->text + 15) {
 		*why = "thread_terminate_self's extent or the padding's place is not believable";
 		return ESRCH;
 	}
-	uint64_t fn = v[S_FN] + slide, call;
-	int err = kf_find_call((const uint8_t *)(uintptr_t)fn, (size_t)(v[S_FN_END] - v[S_FN]), fn, v[S_CLEANUP] + slide,
+	uint64_t fn = v[S_FN], call;
+	int err = kf_find_call((const uint8_t *)(uintptr_t)fn, (size_t)(v[S_FN_END] - v[S_FN]), fn, v[S_CLEANUP],
 	    ste_before, sizeof ste_before, &call, why);
 	if (err != 0)
 		return err;
 	/* the trampoline: the padding before timer_call_init, after the previous function's ret */
-	uint8_t *gap = (uint8_t *)(uintptr_t)(v[S_GAP_FN] + slide - KF_TRAMPOLINE_LEN);
+	uint8_t *gap = (uint8_t *)(uintptr_t)(v[S_GAP_FN] - KF_TRAMPOLINE_LEN);
 	if (!kf_gap_ok(gap - 1, KF_TRAMPOLINE_LEN)) {
 		*why = "the padding before timer_call_init is not a ret and 14 NOPs";
 		return ESRCH;
 	}
-	if (memcmp((const uint8_t *)(uintptr_t)(v[S_CLEANUP] + slide + STE_VFORK_CHECK_AT), ste_vfork_check,
+	if (memcmp((const uint8_t *)(uintptr_t)(v[S_CLEANUP] + STE_VFORK_CHECK_AT), ste_vfork_check,
 	    sizeof ste_vfork_check) != 0) {
 		*why = "uthread_cleanup's vfork check is not 13F1911's, so struct uthread's offsets are unknown";
 		return ESRCH;
@@ -115,33 +111,38 @@ kf_signal_target_exit_apply(const uint64_t *v, const int *found, uint64_t slide,
 		*why = "the call's displacement straddles a cache line";
 		return ESRCH;
 	}
-	ste_real_cleanup = (kf_cleanup_fn)(uintptr_t)(v[S_CLEANUP] + slide);
-	ste_signalstart = (void (*)(void *, int))(uintptr_t)(v[S_START] + slide);
-	ste_signalend = (void (*)(void *, int))(uintptr_t)(v[S_END] + slide);
-	ste_kernproc = (void *const *)(uintptr_t)(v[S_KERNPROC] + slide);
-	uint8_t tr[KF_TRAMPOLINE_LEN];
+	ste_real_cleanup = (kf_cleanup_fn)(uintptr_t)(v[S_CLEANUP]);
+	ste_signalstart = (void (*)(void *, int))(uintptr_t)(v[S_START]);
+	ste_signalend = (void (*)(void *, int))(uintptr_t)(v[S_END]);
+	ste_kernproc = (void *const *)(uintptr_t)(v[S_KERNPROC]);
+	static uint8_t tr[KF_TRAMPOLINE_LEN];
 	kf_trampoline(tr, (uint64_t)(uintptr_t)&kf_signal_handler);
 	if (!kf_trampoline_fbt_safe(tr, gap[KF_TRAMPOLINE_LEN])) {
 		*why = "this load's handler address could be taken by DTrace's fbt for a return site; reload to move it";
 		return ESRCH;
 	}
-	const struct kf_span spans[2] = { { (uint64_t)(uintptr_t)gap - slide, KF_TRAMPOLINE_LEN },
-		{ call + 1 - slide, 4 } };
-	const char *with = NULL;
-	if (kf_claims_check(claims, spans, 2, &with) != 0) {
-		static char busy[96];
-		snprintf(busy, sizeof busy, "its writes share kernel text with %s", with != NULL ? with : "an empty span");
-		*why = busy;
-		return EBUSY;
+	/* Preserve the validated call and padding until the library has checked
+	   all three ranges together, including on a retry. */
+	static uint8_t old_call[15], old_gap[15];
+	static int32_t replacement;
+	memcpy(old_call, ste_before, sizeof ste_before);
+	old_call[10] = 0xe8;
+	int32_t original;
+	if (kf_rel32(call + 5, v[S_CLEANUP], &original)) {
+		*why = "unexpected cleanup call";
+		return ESRCH;
 	}
-	if (kf_write_text(gap, tr, sizeof tr) != 0) {
-		*why = "the trampoline write did not take";
-		return EIO;
-	}
-	if (kf_write_text((void *)(uintptr_t)(call + 1), &disp, sizeof disp) != 0) {
-		*why = "the call's displacement write did not take (the trampoline stays, unreached)";
-		return EIO;
-	}
-	(void)kf_claims_add(claims, "signal_target_exit", spans, 2);
+	memcpy(old_call + 11, &original, sizeof original);
+	old_gap[0] = 0xc3;
+	memset(old_gap + 1, 0x90, sizeof old_gap - 1);
+	replacement = disp;
+	sites[0] = (struct kp_site){ .kind=KP_TEXT, .span=KP_ONE_INSN, .name="call",
+	    .addr=call-10, .expect=old_call, .len=sizeof old_call,
+	    .replace=(const uint8_t *)&replacement, .write_off=11, .write_len=sizeof replacement };
+	sites[1] = (struct kp_site){ .kind=KP_TEXT, .span=KP_UNREACHED, .name="padding",
+	    .addr=(uint64_t)(uintptr_t)(gap-1), .expect=old_gap, .len=sizeof old_gap,
+	    .replace=tr, .write_off=1, .write_len=sizeof tr };
+	sites[2] = (struct kp_site){ .kind=KP_CHECK, .name="vfork",
+	    .addr=v[S_CLEANUP]+STE_VFORK_CHECK_AT, .expect=ste_vfork_check, .len=sizeof ste_vfork_check };
 	return 0;
 }

@@ -31,4 +31,7 @@ boot 1
 grep -qx 'Ringbuoy: not loading: Safe Boot' "$t/out" || fail "a Safe Boot said: $(cat "$t/out")"
 boot 0
 [ "$(cat "$t/loads")" = /Library/Extensions/Ringbuoy.kext ] || fail "a normal boot ran kextload '$(cat "$t/loads")'"
+printf '#!/bin/sh\necho "original load error" >&2\nexit 17\n' > "$t/kextload"
+rc=0; /bin/sh "$t/run" > "$t/out" 2>&1 || rc=$?
+[ "$rc" = 17 ] && grep -q "original load error" "$t/out" && grep -q "Recaulk" "$t/out" || fail "load error hidden"
 echo "loader OK"

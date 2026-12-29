@@ -39,10 +39,11 @@ if compiling; then
   if VERSION=1.2.3 sh build/build-kext.sh "$O/refused" > "$O/refused.log" 2>&1; then bad "VERSION 1.2.3 was accepted; only YYYYMMDD.N maps onto OSKext's version"; fi
   grep -q 'is not YYYYMMDD.N' "$O/refused.log" || bad "VERSION 1.2.3 was refused for another reason: $(cat "$O/refused.log")"
   plist "$p" get IOKitPersonalities >/dev/null 2>&1 && bad "it has IOKitPersonalities; a LaunchDaemon loads it"
+  plist "$p" get OSBundleLibraries | grep -qx 'dev.mavergreen.recaulk.patch=1.0.0' || bad "missing patch library dependency"
   : > "$O/available"
   for l in $(plist "$p" get OSBundleLibraries); do
     id="${l%%=*}"
-    case "$id" in com.apple.kpi.private|com.apple.kpi.unsupported.private) bad "it names $id" ;; com.apple.kpi.*) ;; *) bad "it names $id" ;; esac
+    case "$id" in dev.mavergreen.recaulk.patch) printf "%s\n" _kp_apply _kp_resolve >> "$O/available"; continue ;; com.apple.kpi.private|com.apple.kpi.unsupported.private) bad "it names $id" ;; com.apple.kpi.*) ;; *) bad "it names $id" ;; esac
     [ "${l#*=}" = 13.0.0 ] || bad "$id is at ${l#*=}, want 13.0.0"
     [ -f "tests/fixtures/kpi-10.9/$id.txt" ] && cat "tests/fixtures/kpi-10.9/$id.txt" >> "$O/available"
   done
@@ -52,21 +53,17 @@ if compiling; then
   # platform: libkmod.a, linked last, supplies _start and _stop
   "$NM" -u "$@" | awk 'NF { print $NF }' | grep -v ':$' | LC_ALL=C sort -u | LC_ALL=C comm -23 - "$O/defined" \
     | grep -vx -e __start -e __stop > "$O/undefined" || true
-  # spec: docs/HOW-IT-WORKS.md "The kext" -- kernel text is written with every CPU parked in a rendezvous, never
-  #       with only this CPU's interrupts off
-  grep -qx _mp_rendezvous_no_intrs "$O/undefined" || bad "it does not write kernel text through mp_rendezvous_no_intrs"
-  grep -qx _ml_set_interrupts_enabled "$O/undefined" && bad "it still writes kernel text with only this CPU's interrupts off"
-  # spec: docs/HOW-IT-WORKS.md "The kext" -- it reads kern.safeboot itself and applies nothing in a Safe Boot,
-  #       whoever loads it; and stop, with nothing applied, waits out the apply thread's last instructions (final
-  #       review #1, #5)
-  grep -qx _sysctlbyname "$O/undefined" || bad "it does not read kern.safeboot (sysctlbyname)"
-  grep -qx _delay "$O/undefined" || bad "stop does not wait out the apply thread (delay)"
+  for symbol in _kp_resolve _kp_apply _sysctlbyname; do
+    grep -qx "$symbol" "$O/undefined" || bad "missing $symbol"
+  done
+  grep -Ex '_(mp_rendezvous_no_intrs|ml_set_interrupts_enabled|kernel_thread_start|delay)' "$O/undefined" && bad "obsolete writer or resolver"
   missing="$(LC_ALL=C comm -23 "$O/undefined" "$O/available" | tr '\n' ' ')"
   [ -z "$missing" ] || bad "imported but no named 10.9 KPI library exports them: $missing"
+  [ "$fail" = 0 ] || exit 1
 fi
 runtime_half
 # platform: kextutil -n links without loading and needs no root (as tests/kext-link.sh)
-out="$(kextutil -n -e -r /System/Library/Extensions -arch x86_64 -k /mach_kernel \
+out="$(kextutil -n -e -d /Library/Extensions/RecaulkPatch.kext -r /System/Library/Extensions -arch x86_64 -k /mach_kernel \
   -a dev.mavergreen.ringbuoy.kext@0xffffff7f80a00000 -s "$O/a" "$K" 2>&1)" || bad "kxld would not link it: $out"
 [ "$fail" = 0 ] && echo "kfix-build OK"
 exit $fail

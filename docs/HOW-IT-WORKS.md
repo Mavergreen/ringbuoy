@@ -6,14 +6,18 @@
 8926E512-6714-34FC-B27C-6AE90EB51D5E). On any other 10.9 kernel it applies nothing and logs
 `no fixes for this kernel (UUID <hex>)`. On any other Darwin it refuses to start.
 
-It finds each site through `/mach_kernel`'s symbol table, read on a kernel thread of its own. It trusts the
-result only when the live addresses of `printf` and `panic` agree on the KASLR slide and the running kernel's
-UUID matches the file's. It writes only over the bytes it expects, with every CPU parked in a rendezvous, and
-`CR0.WP` lifted only for the write.
+RecaulkPatch returns live addresses and checks each fix against the running kernel.
+Ringbuoy submits each fix separately. If processors are still starting, the five fixes share a
+five-second retry window. Each enabled fix gets an initial attempt even after that window closes.
 
 It patches the running kernel, in memory, and never changes `/mach_kernel`. [FIXES.md](FIXES.md) says what it fixes.
 
 ## Installation
+
+Install the required Recaulk version first. The package checks the version before replacing files.
+Restart after updating either product. Earlier fixes can remain active until restart.
+Remove Ringbuoy first, restart, then remove Recaulk if nothing else requires it.
+Use Shipyard 1.0.1287 or newer for dependency-aware removal.
 
 The pkg installs `/Library/Extensions/Ringbuoy.kext`. The LaunchDaemon `dev.mavergreen.ringbuoy.kext` loads it at
 every boot, except a Safe Boot. On the boot volume the postinstall loads that daemon at once, unless Ringbuoy is already
@@ -34,12 +38,14 @@ An update takes effect at the next restart, because a kext that has patched the 
 
 ## Reading and controlling it
 
+Missing sysctls mean Ringbuoy did not register them. Check the boot log, Safe Boot and the installed
+Recaulk version. A state of 0 means Ringbuoy registered the fix and did not apply it.
+
 Its log lines begin `Ringbuoy: `:
 
 - `<fix>: applied`;
 - `<fix>: already applied (by another kext)`;
-- `<fix>: refused (<reason>)`, including `refused (its writes share kernel text with <other fix>)` when a fix would
-  write over, or in the same 64-byte cache line as, kernel text an earlier fix wrote or found already patched;
+- `<fix>: refused (<reason>)`, including the owner when another plan claims the same location;
 - `<fix>: disabled (boot-arg)`;
 - `no fixes for this kernel (UUID <hex>)`;
 - `not starting: this kernel is Darwin <n> ...`.
@@ -58,6 +64,10 @@ Once it has applied a fix it refuses to unload, because the kernel's patched cod
 Ringbuoy removes it, and the kernel is unpatched at the next boot.
 
 ## Building
+
+Set `RECAULK_PREFIX` to the absolute staging directory containing `share/recaulk/kernel/kpatch.h`
+and `share/recaulk/version`. The build checks the header digest. The package uses the staged
+version as its development minimum. A release requires a pinned published provider artifact.
 
 `VERSION=YYYYMMDD.N sh build/build-kext.sh OUT` builds `OUT/Ringbuoy.kext` on Linux, a modern Mac or 10.9. clang22
 compiles it. 10.9's loader accepts only `MH_KEXT_BUNDLE`, which clang22's lld can't write, so Mavergreen cctools' ld64
