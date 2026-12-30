@@ -7,7 +7,7 @@ case "$RECAULK_PREFIX" in /*) ;; *) echo "RECAULK_PREFIX must be absolute" >&2; 
 rc_include="$RECAULK_PREFIX/share/recaulk/kernel"
 rc="$(cat "$RECAULK_PREFIX/share/recaulk/version")"
 case "$rc" in *[!0-9.]*|'') echo "Invalid Recaulk version" >&2; exit 1 ;; esac
-printf '%s\n' "$rc" | grep -Eq '^[0-9]{8}\.[0-9]{1,2}$' || { echo "Invalid Recaulk version" >&2; exit 1; }
+printf '%s\n' "$rc" | grep -Eq '^20[0-9]{2}[01][0-9][0-3][0-9]\.[1-9][0-9]?$' || { echo "Invalid Recaulk version" >&2; exit 1; }
 if command -v sha256sum >/dev/null 2>&1; then
   rc_header="$(sha256sum < "$rc_include/kpatch.h")"
 else
