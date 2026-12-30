@@ -53,26 +53,58 @@ rc="$(cat "${RECAULK_PREFIX:?set RECAULK_PREFIX}/share/recaulk/version")"
 loader="$tmp/files/Library/LaunchDaemons/$ID.kext.plist"
 grep -qF "Recaulk $rc or newer" "$loader" || bad "loader has no minimum version"
 grep -qF '@PROVIDER_VERSION@' "$loader" && bad "unexpanded loader token"
-volume="$tmp/volume"
+# spec: docs/HOW-IT-WORKS.md "Installation" -- refusal must precede unlink and cleanup.
+preinstall="$tmp/x/ringbuoy-component.pkg/Scripts/preinstall"
+grep -qxF "component $ID script preinstall" "$tmp/facts"
+cmp "$preinstall" "$tmp/out/pkg-scripts/preinstall"
+volume="$tmp/update volume"
 tree="$volume/usr/local/mavergreen"
-mkdir -p "$tree/recaulk" "$tree/ringbuoy"
-echo original > "$tree/ringbuoy/sentinel"
+mkdir -p "$tree/recaulk" "$volume/usr/local/bin"
+export CALL_LOG="$tmp/helper.calls"
+cat > "$volume/usr/local/bin/mavergreen" <<'HELPER'
+#!/bin/sh
+printf '%s\n' "$@" >> "$CALL_LOG"
+HELPER
+printf '%s\n' --root "$volume/" unlink ringbuoy > "$tmp/expected-call"
+chmod +x "$volume/usr/local/bin/mavergreen"
 # platform: Linux has no PlistBuddy and the cached Stevedore may be outside PATH.
 STEVEDORE="$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh")"
 export STEVEDORE
-preflight() { sh "$tmp/out/pkg-scripts/preinstall" /test.pkg "$volume/" "$volume/" 2>"$tmp/err"; }
-for installed in missing 20000101.1; do
-  if [ "$installed" != missing ]; then
-    printf '<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$installed" > "$tree/recaulk/mavergreen.plist"
+preflight() { sh "$preinstall" /test.pkg "$volume/" "$volume/" 2>"$tmp/err"; }
+receipt() {
+  printf '<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$1" > "$tree/recaulk/mavergreen.plist"
+}
+for scenario in fresh update; do
+  if [ "$scenario" = update ]; then
+    cp -R "$tmp/files/." "$volume/"
   fi
-  if preflight; then bad "accepted $installed"; fi
-  grep -q 'needs recaulk' "$tmp/err" || bad "unexpected refusal for $installed"
-  [ "$(cat "$tree/ringbuoy/sentinel")" = original ] || bad "refusal changed installed files"
+  for installed in missing 20000101.1 invalid; do
+    if [ "$installed" = missing ]; then
+      rm -f "$tree/recaulk/mavergreen.plist"
+    else
+      receipt "$installed"
+    fi
+    if preflight; then bad "$scenario accepted $installed"; fi
+    grep -q 'needs recaulk' "$tmp/err" || bad "unexpected refusal for $installed"
+    [ ! -s "$CALL_LOG" ] || { echo "FAIL: $scenario called helper before rejecting $installed"; exit 1; }
+    if [ "$scenario" = update ]; then
+      for file in usr/local/mavergreen/ringbuoy/mavergreen.plist Library/Extensions/Ringbuoy.kext/Contents/MacOS/Ringbuoy \
+        "Library/LaunchDaemons/$ID.kext.plist" "Library/Application Support/Mavergreen/ringbuoy-updater.app/Contents/MacOS/ringbuoy-updater"; do
+        cmp "$tmp/files/$file" "$volume/$file"
+      done
+    else
+      [ ! -e "$tree/ringbuoy" ] || bad "fresh refusal left a partial installation"
+    fi
+  done
 done
 newer="$(printf '%s\n' "$rc" | awk -F. '{print $1 "." ($2+1)}')"
 for installed in "$rc" "$newer"; do
-  printf '<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$installed" > "$tree/recaulk/mavergreen.plist"
+  cp -R "$tmp/files/." "$volume/"
+  : > "$CALL_LOG"
+  receipt "$installed"
   preflight || bad "dependency $installed rejected: $(cat "$tmp/err")"
+  cmp "$tmp/expected-call" "$CALL_LOG" || bad "accepted install did not invoke unlink correctly"
+  [ ! -e "$tree/ringbuoy" ] || bad "accepted update did not clear the old product tree"
 done
 py="$(command -v python3 || command -v python2.7)"
 "$py" - "$P/mavergreen.plist" "$rc" <<'PYTHON'
