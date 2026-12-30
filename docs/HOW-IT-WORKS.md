@@ -67,7 +67,14 @@ Ringbuoy removes it, and the kernel is unpatched at the next boot.
 
 Set `RECAULK_PREFIX` to the absolute staging directory containing `share/recaulk/kernel/kpatch.h`
 and `share/recaulk/version`. The build checks the header digest. The package uses the staged
-version as its development minimum. A release requires a pinned published provider artifact.
+version as its development minimum. Set `RECAULK_TEST_PKG` to the matching installer for local package tests.
+
+CI needs the first compatible published Recaulk installer. Record its version and SHA-256 in
+`build/recaulk.pin` on one line, separated by a space, with 64 lowercase hex digits.
+Run `sh build/stage-provider.sh build/recaulk.pin /absolute/new/directory` to fetch and verify it.
+An optional third argument supplies a local installer. Offline staging also needs Shipyard and its
+pinned Stevedore cached or available through `STEVEDORE`. Set `RECAULK_PREFIX` to
+the printed path and `RECAULK_PINNED=1` to recheck the installer and record its origin when packaging.
 
 `VERSION=YYYYMMDD.N sh build/build-kext.sh OUT` builds `OUT/Ringbuoy.kext` on Linux, a modern Mac or 10.9. clang22
 compiles it. 10.9's loader accepts only `MH_KEXT_BUNDLE`, which clang22's lld can't write, so Mavergreen cctools' ld64
@@ -75,6 +82,9 @@ links it with `-kext`. Both are pinned in `components/`, and two builds are byte
 shipyard's `build-kext.sh`, which Recaulk shares.
 
 ## Tests
+
+Both disposable guests verify the same installer against the pin before installing it.
+They check the installed product and bundle versions before Ringbuoy preflight.
 
 `sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"` runs every test in `tests/`. On any host but 10.9, a test with a runtime half
 only builds it; CI runs those halves on 10.9.5 guests that are thrown away afterwards. Only there are kexts loaded, with

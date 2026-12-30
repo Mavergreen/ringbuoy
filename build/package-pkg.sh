@@ -10,6 +10,17 @@ MAVERICKS_ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export MAVERICKS_ROOT
 [ -x "$UPD_APP/Contents/MacOS/ringbuoy-updater" ] \
   || { echo "package-pkg: $UPD_APP has no executable Contents/MacOS/ringbuoy-updater -- not a built updater; run build/build-updater.sh" >&2; exit 1; }
 . "$MAVERICKS_ROOT/build/provider.sh"
+set --
+if [ "${RECAULK_PINNED:-}" = 1 ]; then
+  provider="$RECAULK_PREFIX/.."
+  . "$MAVERICKS_ROOT/build/check-provider.sh"
+  check_provider "$MAVERICKS_ROOT/build/recaulk.pin" "$provider/provider.pkg"
+  url="https://github.com/Mavergreen/recaulk/releases/download/$rc/recaulk-$rc.pkg"
+  [ "$rc" = "$version" ] && [ "$digest" = "$(cat "$provider/provider.sha256")" ] && [ "$url" = "$(cat "$provider/provider.url")" ] || {
+    echo "Recaulk package metadata changed" >&2; exit 1
+  }
+  set -- "recaulk-pkg-sha256=$digest" "recaulk-url=$url"
+fi
 OUT="${OUT:-$(ringbuoy_build_dir)/out}"
 ID=dev.mavergreen.ringbuoy
 STAGE="$OUT/pkg-root"
@@ -43,5 +54,5 @@ sh "$SHIPYARD_SCRIPTS/set_install_floor.sh" --identifier $ID --title "Ringbuoy f
 pin() { tr -d ' \t\n' < "$MAVERICKS_ROOT/components/$1/version"; }
 sh "$SHIPYARD_SCRIPTS/build-info.sh" "$OUT/build-info-release.txt" variant=release arch=x86_64 \
   prefix=/usr/local/mavergreen/ringbuoy pkg="ringbuoy-$VERSION.pkg" identifier=$ID \
-  recaulk="$rc" recaulk-header-sha256="$rc_header" clang22="$(pin clang22)" cctools="$(pin cctools)"
+  recaulk="$rc" recaulk-header-sha256="$rc_header" clang22="$(pin clang22)" cctools="$(pin cctools)" "$@"
 printf '%s\n' "$final"

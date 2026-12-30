@@ -9,7 +9,7 @@ for f in $(git grep -Iil recaulk || :); do
   case "$f" in
     src/kext/*|src/kfix/apply.c|packaging/postinstall-hook.sh|tests/kfix-engine-test.sh|src/kfix/NOTICE.md|INGREDIENTS.md|README.md|docs/FIXES.md|docs/HOW-IT-WORKS.md|tests/names-test.sh) ;;
     tests/fixtures/kpi-10.9/PROVENANCE.md|tests/kfix-runtime-test.sh|tests/c/kfix_stayqueued_drop.c) ;;
-    build/provider.sh|tests/provider-test.sh|build/package-pkg.sh|tests/kfix-build-test.sh|tests/package-pkg.sh|tests/loader-test.sh|packaging/loader.plist|src/kfix/Info.plist.in|tests/guest/preflight.sh) ;;
+    build/provider.sh|build/check-provider.sh|build/stage-provider.sh|tests/guest/provider.sh|.github/workflows/release.yml|tests/provider-package-test.sh|tests/provider-test.sh|build/package-pkg.sh|tests/kfix-build-test.sh|tests/package-pkg.sh|tests/loader-test.sh|packaging/loader.plist|src/kfix/Info.plist.in|tests/guest/preflight.sh) ;;
     *) echo "FAIL: $f names Recaulk: $(git grep -Iin recaulk -- "$f" | head -2)"; fail=1 ;;
   esac
 done

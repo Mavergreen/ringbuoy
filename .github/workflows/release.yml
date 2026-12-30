@@ -113,6 +113,13 @@ jobs:
       - name: Build out of tree
         run: echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build" >> "$GITHUB_ENV"
 
+      - name: Stage the pinned Recaulk installer
+        run: |
+          set -eu
+          prefix="$(sh build/stage-provider.sh build/recaulk.pin "$RUNNER_TEMP/provider")"
+          echo "RECAULK_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "RECAULK_PINNED=1" >> "$GITHUB_ENV"
+
       # spec: tests/helpers/built.sh -- runtime tests build here and run on 10.9 guests (on-mavericks and
       #       on-mavericks-foreign); nothing x86_64-apple runs on this runner
       - name: Every host-agnostic test runs, and none skips
@@ -125,6 +132,7 @@ jobs:
         run: |
           set -eu
           B="$(. build/lib.sh && ringbuoy_build_dir)"
+          cp "$RUNNER_TEMP/provider/provider.pkg" "$B/test-bin/provider.pkg"
           (cd "$B" && tar -czf "$RUNNER_TEMP/ringbuoy-tests.tgz" --exclude=tools test-bin)
       - uses: actions/upload-artifact@v7
         with:
@@ -260,6 +268,7 @@ jobs:
           run: |
             set -eu
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
+            sh tests/guest/provider.sh install build/recaulk.pin "$PWD/mm-build/test-bin/provider.pkg"
             sh tests/guest/preflight.sh
             sh tests/guest/install-twice.sh "dist/ringbuoy-$VER.pkg"
             got="$(/usr/libexec/PlistBuddy -c 'Print :version' /usr/local/mavergreen/ringbuoy/mavergreen.plist)"
@@ -324,6 +333,7 @@ jobs:
           debug-on-error: true
           run: |
             set -eu
+            sh tests/guest/provider.sh install build/recaulk.pin "$PWD/mm-build/test-bin/provider.pkg"
             sh tests/guest/preflight.sh
             RINGBUOY_BUILD="$PWD/mm-build" sh tests/guest/run-runtime-tests.sh tests/kfix-runtime-test.sh
 

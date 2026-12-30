@@ -79,7 +79,22 @@ with open(sys.argv[1], 'rb') as f:
     if manifest.get("requires") != ["recaulk>=" + sys.argv[2]]:
         raise SystemExit("missing or incorrect Recaulk requirement")
 PYTHON
-grep -qF "$rc" "$tmp/out/build-info-release.txt" || bad "Recaulk version missing from build info"
+info="$tmp/out/build-info-release.txt"
+grep -qxF "recaulk=$rc" "$info" || bad "Recaulk version missing from build info"
+if [ "${RECAULK_PINNED:-}" = 1 ]; then
+  read -r version digest < build/recaulk.pin
+  grep -qxF "recaulk-pkg-sha256=$digest" "$info" || bad "wrong provider digest"
+  grep -qxF "recaulk-url=https://github.com/Mavergreen/recaulk/releases/download/$version/recaulk-$version.pkg" "$info" || bad "wrong provider URL"
+  mkdir "$tmp/changed"
+  cp -R "$RECAULK_PREFIX" "$tmp/changed/product"
+  cp "$RECAULK_PREFIX"/../provider.* "$tmp/changed/"
+  printf 'changed' >> "$tmp/changed/provider.pkg"
+  if RECAULK_PREFIX="$tmp/changed/product" OUT="$tmp/out" VERSION=$V UPD_APP="$app" sh build/package-pkg.sh >"$tmp/log" 2>&1; then
+    bad "accepted changed provider package"
+  fi
+  grep -q 'digest mismatch' "$tmp/log" || bad "missing digest diagnostic"
+  [ -s "$pkg" ] || bad "lost previous build"
+fi
 for f in pre-uninstall kext-sig-exception; do [ -x "$P/libexec/mavergreen/$f" ] || bad "the pkg has no libexec/mavergreen/$f"; done
 [ "$fail" = 0 ] && echo "package-pkg OK"
 exit $fail
