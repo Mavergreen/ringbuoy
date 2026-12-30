@@ -57,6 +57,9 @@ volume="$tmp/volume"
 tree="$volume/usr/local/mavergreen"
 mkdir -p "$tree/recaulk" "$tree/ringbuoy"
 echo original > "$tree/ringbuoy/sentinel"
+# platform: Linux has no PlistBuddy and the cached Stevedore may be outside PATH.
+STEVEDORE="$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh")"
+export STEVEDORE
 preflight() { sh "$tmp/out/pkg-scripts/preinstall" /test.pkg "$volume/" "$volume/" 2>"$tmp/err"; }
 for installed in missing 20000101.1; do
   if [ "$installed" != missing ]; then
@@ -85,6 +88,35 @@ if [ "${RECAULK_PINNED:-}" = 1 ]; then
   read -r version digest < build/recaulk.pin
   grep -qxF "recaulk-pkg-sha256=$digest" "$info" || bad "wrong provider digest"
   grep -qxF "recaulk-url=https://github.com/Mavergreen/recaulk/releases/download/$version/recaulk-$version.pkg" "$info" || bad "wrong provider URL"
+  # spec: docs/HOW-IT-WORKS.md "Installation" -- test the delivered helper with
+  #       both real manifests, without running hooks or touching host package receipts.
+  sh "$R" payload "$pkg" dev.mavergreen.base "$tmp/base"
+  set -- "$tmp/base/usr/local/mavergreen/.base/"*/mavergreen
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "FAIL: missing or ambiguous package helper"; exit 1; }
+  helper="$1"
+  isolated="$(cd -P "$tmp" && pwd)/isolated"
+  products="$isolated/usr/local/mavergreen"
+  mkdir -p "$products/recaulk" "$products/ringbuoy" "$tmp/stub"
+  cp "$RECAULK_PREFIX/mavergreen.plist" "$products/recaulk/"
+  cp "$P/mavergreen.plist" "$products/ringbuoy/"
+  printf '#!/bin/sh\nexit 0\n' > "$tmp/stub/pkgutil"
+  chmod +x "$tmp/stub/pkgutil"
+  remove_staged() {
+    PATH="$tmp/stub:$PATH" sh "$helper" --root "$isolated" uninstall "$1"
+  }
+  status=0
+  remove_staged recaulk > "$tmp/guard" 2>&1 || status=$?
+  if [ "$status" != 1 ] || ! grep -qF 'ringbuoy requires recaulk' "$tmp/guard"; then
+    cat "$tmp/guard"
+    echo "FAIL: the packaged helper must refuse provider removal (Shipyard >= 1.0.1287)"
+    exit 1
+  fi
+  cmp "$RECAULK_PREFIX/mavergreen.plist" "$products/recaulk/mavergreen.plist"
+  cmp "$P/mavergreen.plist" "$products/ringbuoy/mavergreen.plist"
+  remove_staged ringbuoy
+  [ ! -e "$products/ringbuoy" ] && [ -f "$products/recaulk/mavergreen.plist" ] || exit 1
+  remove_staged recaulk
+  [ ! -e "$products/recaulk" ] || exit 1
   mkdir "$tmp/changed"
   cp -R "$RECAULK_PREFIX" "$tmp/changed/product"
   cp "$RECAULK_PREFIX"/../provider.* "$tmp/changed/"
