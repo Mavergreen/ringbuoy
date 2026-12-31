@@ -61,7 +61,7 @@ have, then restart. `sudo nvram -d boot-args` removes them all again. `ringbuoy=
 A Safe Boot (hold Shift) never loads it, and if something loads it anyway it applies nothing.
 
 Once it has applied a fix it refuses to unload, because the kernel's patched code depends on it. Uninstalling
-Ringbuoy removes it, and the kernel is unpatched at the next boot.
+Ringbuoy removes its files. Restart to clear the running copy. Other extensions may still apply their own fixes.
 
 ## Building
 
@@ -71,6 +71,9 @@ version as its development minimum. Set `RECAULK_TEST_PKG` to the matching insta
 
 CI needs the first compatible published Recaulk installer. Record its version and SHA-256 in
 `build/recaulk.pin` on one line, separated by a space, with 64 lowercase hex digits.
+For the first release with this dependency, put the same minimum version alone in
+`release-notes/next/requires/recaulk`. Check that “Before you update” in the generated notes
+agrees with the package requirement. Add a fresh requirement when raising that minimum.
 Run `sh build/stage-provider.sh build/recaulk.pin /absolute/new/directory` to fetch and verify it.
 An optional third argument supplies a local installer. Offline staging also needs Shipyard and its
 pinned Stevedore cached or available through `STEVEDORE`. Set `RECAULK_PREFIX` to
