@@ -281,15 +281,20 @@ jobs:
       # spec: tests/guest/reinstall.sh -- the reboot follows an uninstall and a reinstall, so it proves the LaunchDaemon
       #       loads the kext at boot even after uninstalling has disabled it
       - name: After a reboot, the LaunchDaemon has loaded the kext
+        env:
+          VER: ${{ needs.build.outputs.ver }}
         run: |
           set -eu
+          . build/check-provider.sh
+          read_provider_pin build/recaulk.pin
+          case "$VER" in ''|*[!0-9.]*) exit 1 ;; esac
           old="$(ssh mavericks 'sysctl -n kern.boottime')"
           [ -n "$old" ] || { echo "::error::could not read the guest's boot time"; exit 1; }
           ssh mavericks 'sudo -n shutdown -r now' || :
           i=0; rc=75
           while [ "$i" -lt 30 ]; do
             i=$((i + 1)); sleep 10; rc=0
-            { printf "OLD_BOOT='%s'\n" "$old"; cat tests/guest/state-lib.sh tests/guest/after-reboot.sh; } \
+            { printf "VER='%s' PROVIDER_VER='%s'\n" "$VER" "$version"; printf "OLD_BOOT='%s'\n" "$old"; cat tests/guest/state-lib.sh tests/guest/after-reboot.sh; } \
               | timeout 120 ssh -o ConnectTimeout=5 mavericks 'sh -s' || rc=$?
             # platform: ssh exits 255 while the guest is down, timeout 124 when it went down mid-session, and
             #           after-reboot.sh 75 before it has gone down
