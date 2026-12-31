@@ -15,6 +15,7 @@
 #include <sys/sysctl.h>
 #include "../../../src/kfix/kfix.h"
 #include "kresolve.h"
+#include "writer.h"
 
 extern int printf(const char *, ...);
 extern void delay(int usec);

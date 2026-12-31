@@ -11,6 +11,7 @@
 #include "../../src/kext/core.h"
 #include "../../src/kfix/engine.h"
 #include "../../src/kfix/kfix.h"
+#include "legacy-checks.inc"
 
 static int failures;
 static void

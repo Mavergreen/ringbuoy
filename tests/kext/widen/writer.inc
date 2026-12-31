@@ -9,7 +9,7 @@
 #include <mach/mach_types.h>
 #include <i386/proc_reg.h>
 #include <kern/debug.h>
-#include "kfix.h"
+#include "writer.h"
 
 extern void mp_rendezvous_no_intrs(void (*action)(void *), void *arg);
 

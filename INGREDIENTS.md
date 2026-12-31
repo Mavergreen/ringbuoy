@@ -10,14 +10,15 @@ Ringbuoy is **its own upstream**: it is versioned `YYYYMMDD.N` and nothing exter
 | clang22: compiles the kext and the updater, and gives the Mach-O readers the build and tests use | `components/clang22/version`, verified against its release's `SHA256SUMS` | ✅ github-releases manager tracks `Mavergreen/clang-22` | builds and tests; publishes nothing by itself (see Declared state) |
 | Mavergreen cctools: the ld64 whose `-kext` links `Ringbuoy.kext` | `components/cctools/version`, verified against its release's `SHA256SUMS` | ✅ github-releases manager tracks `Mavergreen/cctools` | builds and tests; publishes nothing by itself (see Declared state) |
 | MacOSX10.9 SDK, packaging, signing and updater scripts, Sparkle | `Mavergreen/shipyard@v1` | ✅ github-actions manager tracks the tag | `@v1` moves without the pin changing, so nothing repackages by itself |
-| `src/kext/`: the kernel-file reader and symbol resolver | committed: a copy of Recaulk's at ca82b3e | ❌ untrackable: see Shared code | copied by hand |
+| RecaulkPatch | installer verified by `build/stage-provider.sh`, header checked by `build/provider.sh` | pending first compatible release | required at boot |
+| `src/kext/`: test-only kernel-file reader and symbol resolver | committed: a copy of Recaulk's at ca82b3e | ❌ untrackable: see Shared code | copied by hand |
 
 ## Shared code
 
 Debt, each with its exit:
 
-- `src/kext/` is a byte-for-byte copy of four files Recaulk's RecaulkKPI.kext also compiles. Each kext compiles its own,
-  so a fault in one cannot stop the other. Exit: a second real change to these files, or a shared home for them.
+- `src/kext/` is a byte-for-byte copy of four files Recaulk's RecaulkKPI.kext also compiles. Only test fixtures
+  use that copy. The product relies on RecaulkPatch. Exit: a second real change to these files, or a shared home for them.
 
 ## Versioning
 

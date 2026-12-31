@@ -5,6 +5,7 @@
 # spec: docs/HOW-IT-WORKS.md "Tests" -- each round needs a fresh boot of a kernel nothing has patched
 set -eu
 [ "$(sysctl -n kern.osversion)" = 13F1911 ] || { echo "FAIL: this guest runs $(sysctl -n kern.osversion), and every fix is 13F1911's"; exit 1; }
+[ -f /Library/Extensions/RecaulkPatch.kext/Contents/MacOS/RecaulkPatch ] || { echo "FAIL: missing RecaulkPatch provider"; exit 1; }
 fail=0
 kextstat -l > /tmp/preflight.kexts
 for id in dev.mavergreen.ringbuoy.kext dev.mavergreen.recaulk.kernelfixes wowfunhappy.KQueueScanContinuePatch "$@"; do

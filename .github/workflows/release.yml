@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    branches-ignore: ['renovate/**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -44,6 +44,7 @@ jobs:
       ver: ${{ steps.ver.outputs.ver }}
       publish: ${{ steps.ver.outputs.publish }}
       mode: ${{ steps.ver.outputs.mode }}
+      as_main_publish: ${{ steps.ver.outputs.as_main_publish }}
       shipyard_version: ${{ steps.shipyard.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -70,9 +71,26 @@ jobs:
           cat "$RUNNER_TEMP/decision"
           get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
           ver="$(get version)"; pub="$(get publish)"; mode="$(get mode)"
-          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
-            --mode "$mode" --publishing "$pub"
-          { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+          as_main_pub=no
+          if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+            pub=no
+            sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product ringbuoy --repo "$GITHUB_REPOSITORY" --as-main > "$RUNNER_TEMP/as-main"
+            echo "::notice title=if-merged decision::$(tr '\n' ' ' < "$RUNNER_TEMP/as-main")"
+            cat "$RUNNER_TEMP/as-main"
+            get_am() { sed -n "s/^$1=//p" "$RUNNER_TEMP/as-main"; }
+            as_main_pub="$(get_am as_main_publish)"
+            as_main_ver="$(get_am as_main_version)"
+            as_main_mode="$(get_am as_main_mode)"
+            if [ "$as_main_pub" = yes ]; then
+              ver="$as_main_ver"; mode="$as_main_mode"
+            fi
+            sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
+              --mode "$mode" --publishing no --if-merged-publishes "$as_main_pub"
+          else
+            sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
+              --mode "$mode" --publishing "$pub"
+          fi
+          { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; echo "as_main_publish=$as_main_pub"; } >> "$GITHUB_OUTPUT"
 
   build:
     needs: [version-check]
@@ -83,6 +101,7 @@ jobs:
     outputs:
       ver: ${{ steps.ver.outputs.ver }}
       publish: ${{ steps.ver.outputs.publish }}
+      as_main_publish: ${{ needs.version-check.outputs.as_main_publish }}
       shipyard_version: ${{ needs.version-check.outputs.shipyard_version }}
     steps:
       - uses: actions/checkout@v7
@@ -113,6 +132,13 @@ jobs:
       - name: Build out of tree
         run: echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build" >> "$GITHUB_ENV"
 
+      - name: Stage the pinned Recaulk installer
+        run: |
+          set -eu
+          prefix="$(sh build/stage-provider.sh build/recaulk.pin "$RUNNER_TEMP/provider")"
+          echo "RECAULK_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "RECAULK_PINNED=1" >> "$GITHUB_ENV"
+
       # spec: tests/helpers/built.sh -- runtime tests build here and run on 10.9 guests (on-mavericks and
       #       on-mavericks-foreign); nothing x86_64-apple runs on this runner
       - name: Every host-agnostic test runs, and none skips
@@ -125,6 +151,7 @@ jobs:
         run: |
           set -eu
           B="$(. build/lib.sh && ringbuoy_build_dir)"
+          cp "$RUNNER_TEMP/provider/provider.pkg" "$B/test-bin/provider.pkg"
           (cd "$B" && tar -czf "$RUNNER_TEMP/ringbuoy-tests.tgz" --exclude=tools test-bin)
       - uses: actions/upload-artifact@v7
         with:
@@ -260,6 +287,7 @@ jobs:
           run: |
             set -eu
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
+            sh tests/guest/provider.sh install build/recaulk.pin "$PWD/mm-build/test-bin/provider.pkg"
             sh tests/guest/preflight.sh
             sh tests/guest/install-twice.sh "dist/ringbuoy-$VER.pkg"
             got="$(/usr/libexec/PlistBuddy -c 'Print :version' /usr/local/mavergreen/ringbuoy/mavergreen.plist)"
@@ -272,15 +300,21 @@ jobs:
       # spec: tests/guest/reinstall.sh -- the reboot follows an uninstall and a reinstall, so it proves the LaunchDaemon
       #       loads the kext at boot even after uninstalling has disabled it
       - name: After a reboot, the LaunchDaemon has loaded the kext
+        env:
+          VER: ${{ needs.build.outputs.ver }}
         run: |
           set -eu
-          old="$(ssh mavericks 'sysctl -n kern.boottime')"
-          [ -n "$old" ] || { echo "::error::could not read the guest's boot time"; exit 1; }
+          . build/check-provider.sh
+          read_provider_pin build/recaulk.pin
+          case "$VER" in ''|*[!0-9.]*) exit 1 ;; esac
+          old="$(ssh mavericks 'sysctl -n kern.bootsessionuuid')"
+          . tests/guest/state-lib.sh
+          valid_session "$old" || { echo "::error::invalid boot session"; exit 1; }
           ssh mavericks 'sudo -n shutdown -r now' || :
           i=0; rc=75
           while [ "$i" -lt 30 ]; do
             i=$((i + 1)); sleep 10; rc=0
-            { printf "OLD_BOOT='%s'\n" "$old"; cat tests/guest/state-lib.sh tests/guest/after-reboot.sh; } \
+            { printf "VER='%s' PROVIDER_VER='%s'\n" "$VER" "$version"; printf "OLD_BOOT='%s'\n" "$old"; cat tests/guest/state-lib.sh tests/guest/after-reboot.sh; } \
               | timeout 120 ssh -o ConnectTimeout=5 mavericks 'sh -s' || rc=$?
             # platform: ssh exits 255 while the guest is down, timeout 124 when it went down mid-session, and
             #           after-reboot.sh 75 before it has gone down
@@ -324,12 +358,16 @@ jobs:
           debug-on-error: true
           run: |
             set -eu
+            sh tests/guest/provider.sh install build/recaulk.pin "$PWD/mm-build/test-bin/provider.pkg"
             sh tests/guest/preflight.sh
             RINGBUOY_BUILD="$PWD/mm-build" sh tests/guest/run-runtime-tests.sh tests/kfix-runtime-test.sh
 
   scan:
     needs: [build]
-    if: always() && needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/main'
+    if: >-
+      always() && ((needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.build.outputs.as_main_publish == 'yes'))
     permissions:
       actions: read
       contents: read

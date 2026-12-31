@@ -4,7 +4,9 @@ A `kext` to fix kernel bugs that cause panics and hangs in Mac OS X 10.9 Maveric
 
 Requires the final 10.9.5 security update (kernel 13F1911).
 
-Recaulk 20261225.1 and earlier include these fixes, so you don't need both.
+This development version requires Recaulk with RecaulkPatch installed first.
+The first compatible release is pending. Restart after updating either product.
+Remove Ringbuoy before removing Recaulk.
 
 ## Troubleshooting
 
