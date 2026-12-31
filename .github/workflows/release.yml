@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    branches-ignore: ['renovate/**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -44,6 +44,7 @@ jobs:
       ver: ${{ steps.ver.outputs.ver }}
       publish: ${{ steps.ver.outputs.publish }}
       mode: ${{ steps.ver.outputs.mode }}
+      as_main_publish: ${{ steps.ver.outputs.as_main_publish }}
       shipyard_version: ${{ steps.shipyard.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -70,9 +71,26 @@ jobs:
           cat "$RUNNER_TEMP/decision"
           get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
           ver="$(get version)"; pub="$(get publish)"; mode="$(get mode)"
-          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
-            --mode "$mode" --publishing "$pub"
-          { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+          as_main_pub=no
+          if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+            pub=no
+            sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product ringbuoy --repo "$GITHUB_REPOSITORY" --as-main > "$RUNNER_TEMP/as-main"
+            echo "::notice title=if-merged decision::$(tr '\n' ' ' < "$RUNNER_TEMP/as-main")"
+            cat "$RUNNER_TEMP/as-main"
+            get_am() { sed -n "s/^$1=//p" "$RUNNER_TEMP/as-main"; }
+            as_main_pub="$(get_am as_main_publish)"
+            as_main_ver="$(get_am as_main_version)"
+            as_main_mode="$(get_am as_main_mode)"
+            if [ "$as_main_pub" = yes ]; then
+              ver="$as_main_ver"; mode="$as_main_mode"
+            fi
+            sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
+              --mode "$mode" --publishing no --if-merged-publishes "$as_main_pub"
+          else
+            sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product ringbuoy --version "$ver" --sha "$GITHUB_SHA" \
+              --mode "$mode" --publishing "$pub"
+          fi
+          { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; echo "as_main_publish=$as_main_pub"; } >> "$GITHUB_OUTPUT"
 
   build:
     needs: [version-check]
@@ -83,6 +101,7 @@ jobs:
     outputs:
       ver: ${{ steps.ver.outputs.ver }}
       publish: ${{ steps.ver.outputs.publish }}
+      as_main_publish: ${{ needs.version-check.outputs.as_main_publish }}
       shipyard_version: ${{ needs.version-check.outputs.shipyard_version }}
     steps:
       - uses: actions/checkout@v7
@@ -345,7 +364,10 @@ jobs:
 
   scan:
     needs: [build]
-    if: always() && needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/main'
+    if: >-
+      always() && ((needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.build.outputs.as_main_publish == 'yes'))
     permissions:
       actions: read
       contents: read
