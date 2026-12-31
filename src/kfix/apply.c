@@ -178,6 +178,30 @@ submit(const char *name, int *state, const struct kp_site *sites, unsigned count
 	}
 }
 
+static int
+is_bootarg_space(char c)
+{
+	return c == ' ' || c == '\t' || c == '\n';
+}
+
+/* Match XNU's bsd_init.c Safe Boot check (-x) when kernel-space sysctlbyname("kern.safeboot") fails. */
+static int
+cmdline_safeboot(const char *cmdline)
+{
+	const char *s = cmdline;
+	while (*s != '\0') {
+		while (is_bootarg_space(*s))
+			s++;
+		const char *t = s;
+		while (*t != '\0' && !is_bootarg_space(*t))
+			t++;
+		if ((size_t)(t - s) == 2 && s[0] == '-' && s[1] == 'x')
+			return 1;
+		s = t;
+	}
+	return 0;
+}
+
 void
 kf_apply_all(void)
 {
@@ -193,13 +217,26 @@ kf_apply_all(void)
 
 	int safe = 0;
 	size_t length = sizeof safe;
-	if (sysctlbyname("kern.safeboot", &safe, &length, NULL, 0) || length != sizeof safe) {
-		kf_log(NULL, "no fixes: cannot determine Safe Boot status");
-		return;
-	}
-	if (safe) {
-		kf_log(NULL, "no fixes: this is a Safe Boot");
-		return;
+	int sb_err = sysctlbyname("kern.safeboot", &safe, &length, NULL, 0);
+	if (sb_err == 0 && length == sizeof safe) {
+		if (safe) {
+			kf_log(NULL, "no fixes: this is a Safe Boot");
+			return;
+		}
+	} else {
+		if (cmdline == NULL) {
+			kf_log(NULL, "no fixes: cannot determine Safe Boot status (sysctl err %d, len %zu, no boot-args)",
+			    sb_err, length);
+			return;
+		}
+#ifndef KF_HOST_TEST
+		/* platform: on 10.9.5 (xnu-2422.115.15), kern.safeboot lacks CTLFLAG_KERN and sysctlbyname fails in kernel space */
+		printf(KF_LOG "Safe Boot sysctl unavailable (err %d, len %zu); checking boot-args\n", sb_err, length);
+#endif
+		if (cmdline_safeboot(cmdline)) {
+			kf_log(NULL, "no fixes: this is a Safe Boot");
+			return;
+		}
 	}
 	struct kp_kernel k;
 	char why[128] = { 0 };

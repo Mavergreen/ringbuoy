@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <errno.h>
 static const char *test_args;
-static int safe, failed, unknown, attempts, retry, mode;
+static int safe, safe_len = sizeof(int), failed, unknown, attempts, retry, mode;
 static uint64_t elapsed;
 static unsigned char image[32768];
 static uint64_t now_ms(void) { return elapsed; }
@@ -13,8 +13,9 @@ static void pause_ms(unsigned n) { assert(n == 100); elapsed += n; }
 static int sysctlbyname(const char *key, void *out, size_t *n, void *in, size_t len)
 {
 	assert(!strcmp(key, "kern.safeboot") && *n == sizeof(int) && !in && !len);
+	*n = (size_t)safe_len;
 	*(int *)out = safe;
-	return safe < 0;
+	return safe < 0 ? ENOENT : 0;
 }
 #define KF_HOST_TEST 1
 #include "../../src/kfix/apply.c"
@@ -94,7 +95,18 @@ static void run(int state, int retries, const char *args)
 int main(void)
 {
 	for (safe = -1; safe <= 1; safe += 2) { run(KP_APPLIED,0,NULL); assert(!attempts); }
-	safe = 0;
+	safe = -1;
+	run(KP_APPLIED,0,"-x"); assert(!attempts);
+	run(KP_APPLIED,0,"-v\t-x"); assert(!attempts);
+	run(KP_APPLIED,0,"-x -v"); assert(!attempts);
+	run(KP_APPLIED,0,"-v -x foo"); assert(!attempts);
+	run(KP_APPLIED,0,""); assert(attempts == 5 && kf_any_applied());
+	run(KP_APPLIED,0,"-v -xy foo-x ringbuoy=1"); assert(attempts == 5 && kf_any_applied());
+	safe = 0; safe_len = 0;
+	run(KP_APPLIED,0,NULL); assert(!attempts);
+	run(KP_APPLIED,0,"-x"); assert(!attempts);
+	run(KP_APPLIED,0,"-v"); assert(attempts == 5 && kf_any_applied());
+	safe_len = sizeof(int);
 	for (unknown = 1; unknown <= 2; unknown++) { run(KP_APPLIED,0,NULL); assert(!attempts); }
 	unknown = 0;
 	failed = 1; run(KP_APPLIED,0,NULL); assert(!attempts);
