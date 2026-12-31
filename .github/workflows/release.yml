@@ -296,6 +296,7 @@ jobs:
             sh build/launch-updater.sh
             sh tests/guest/uninstall.sh "$PWD/mm-build"
             sh tests/guest/reinstall.sh "dist/ringbuoy-$VER.pkg"
+            pwd > "$HOME/.ringbuoy-guest-dir"
       # platform: ssh mavericks reaches the guest from steps after the action's
       # spec: tests/guest/reinstall.sh -- the reboot follows an uninstall and a reinstall, so it proves the LaunchDaemon
       #       loads the kext at boot even after uninstalling has disabled it
@@ -324,6 +325,29 @@ jobs:
             0) ;;
             75|124|255) echo "::error::the guest did not come back from a reboot (last exit $rc)"; exit 1 ;;
             *) echo "::error::after a reboot the kext was not running as it should (exit $rc)"; exit 1 ;;
+          esac
+      # spec: tests/guest/after-removal.sh -- uninstall removes files immediately; live kext state clears after reboot
+      - name: After uninstall and a reboot, Ringbuoy is gone and its sysctls are absent
+        run: |
+          set -eu
+          old="$(ssh mavericks 'sysctl -n kern.bootsessionuuid')"
+          . tests/guest/state-lib.sh
+          valid_session "$old" || { echo "::error::invalid boot session"; exit 1; }
+          ssh mavericks 'set -eu; dir="$(cat "$HOME/.ringbuoy-guest-dir")"; cd "$dir"; sh tests/guest/uninstall.sh "$dir/mm-build"; rm -f "$HOME/.ringbuoy-guest-dir"'
+          ssh mavericks 'sudo -n shutdown -r now' || :
+          i=0; rc=75
+          while [ "$i" -lt 30 ]; do
+            i=$((i + 1)); sleep 10; rc=0
+            { printf "OLD_BOOT='%s'\n" "$old"; cat tests/guest/state-lib.sh tests/guest/after-removal.sh; } \
+              | timeout 120 ssh -o ConnectTimeout=5 mavericks 'sh -s' || rc=$?
+            # platform: ssh exits 255 while the guest is down, timeout 124 when it went down mid-session, and
+            #           after-removal.sh 75 before it has gone down
+            case "$rc" in 75|124|255) ;; *) break ;; esac
+          done
+          case "$rc" in
+            0) ;;
+            75|124|255) echo "::error::the guest did not come back from the removal reboot (last exit $rc)"; exit 1 ;;
+            *) echo "::error::after uninstall and reboot Ringbuoy state was not cleared (exit $rc)"; exit 1 ;;
           esac
 
   # spec: docs/HOW-IT-WORKS.md "Tests" -- the round that starts from Wowfunhappy's kext, in a guest of its own; the pkg is not
