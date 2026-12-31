@@ -16,7 +16,7 @@ for node in debug.ringbuoy debug.ringbuoy_why; do
       exit 1
     fi
     case "$reply" in
-      *"unknown oid"*"$key"*|*"unknown name"*"$key"*) ;;
+      *"unknown oid"*"$key"*|*"unknown name"*"$key"*|*"second level name ${node#debug.} in $key is invalid"*) ;;
       *) echo "FAIL: cannot verify absence of $key: $reply"; exit 1 ;;
     esac
   done

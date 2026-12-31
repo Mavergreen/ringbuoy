@@ -68,6 +68,13 @@ removed() (
       kern.osversion) if [ "$scenario" = wrong ]; then echo other; else echo 13F1911; fi ;;
       "$scenario") echo 0 ;;
       *) if [ "$scenario" = unreadable ]; then echo 'permission denied' >&2; return 1; fi
+         if [ "$scenario" = clean-109 ]; then
+           _n="${2#debug.}"; _n="${_n%%.*}"
+           echo "sysctl: second level name $_n in $2 is invalid" >&2; return 1
+         fi
+         if [ "$scenario" = wrong-level ]; then
+           echo "sysctl: second level name other in $2 is invalid" >&2; return 1
+         fi
          echo "sysctl: unknown oid '$2'" >&2; return 1 ;;
     esac
   }
@@ -85,7 +92,8 @@ removed() (
 )
 if removed loaded > "$t/report"; then fail 'still loaded after removal'; fi
 removed clean > "$t/report" || fail 'clean removal refused'
-for scenario in probe empty unreadable safe wrong unrelated; do
+removed clean-109 > "$t/report" || fail 'clean 10.9 removal diagnostic refused'
+for scenario in probe empty unreadable safe wrong unrelated wrong-level; do
   if removed "$scenario" > "$t/report"; then fail "removal passed $scenario"; fi
 done
 for node in debug.ringbuoy debug.ringbuoy_why; do
