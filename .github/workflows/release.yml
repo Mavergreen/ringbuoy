@@ -288,8 +288,9 @@ jobs:
           . build/check-provider.sh
           read_provider_pin build/recaulk.pin
           case "$VER" in ''|*[!0-9.]*) exit 1 ;; esac
-          old="$(ssh mavericks 'sysctl -n kern.boottime')"
-          [ -n "$old" ] || { echo "::error::could not read the guest's boot time"; exit 1; }
+          old="$(ssh mavericks 'sysctl -n kern.bootsessionuuid')"
+          . tests/guest/state-lib.sh
+          valid_session "$old" || { echo "::error::invalid boot session"; exit 1; }
           ssh mavericks 'sudo -n shutdown -r now' || :
           i=0; rc=75
           while [ "$i" -lt 30 ]; do

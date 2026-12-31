@@ -40,3 +40,16 @@ loaded_pair() {
     echo "$1: $_id loaded $_disk"
   done
 }
+
+# platform: on 10.9 the boot time can move with the clock. The session UUID stays fixed.
+valid_session() {
+  [ "${#1}" = 36 ] && printf '%s\n' "$1" | grep -Eiq '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
+}
+
+# spec: tests/guest/after-reboot.sh -- exit 75 only for a confirmed unchanged boot.
+new_boot() {
+  now="$(sysctl -n kern.bootsessionuuid)" || { echo "FAIL: cannot read boot session"; exit 1; }
+  valid_session "$now" && valid_session "${OLD_BOOT:-}" || { echo "FAIL: invalid boot session"; exit 1; }
+  [ "$now" != "$OLD_BOOT" ] || exit 75
+  [ "$(sysctl -n kern.safeboot)" = 0 ] || { echo "FAIL: the guest came up in Safe Boot"; exit 1; }
+}
